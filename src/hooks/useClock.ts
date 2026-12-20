@@ -3,6 +3,13 @@ import { supabase } from '@/lib/supabase';
 import { localDateKey, weekRange, minutesBetween } from '@/lib/datetime';
 import { useCompanyContext } from './useCompanyContext';
 import type { TimeEntryDetail } from './types';
+import { getPosition } from '@/lib/geo';
+
+/** Saves where the worker was at clock in / out. Never blocks or fails the punch. */
+async function savePunchLocation(entryId: string, kind: 'in' | 'out', pos: Awaited<ReturnType<typeof getPosition>>) {
+  if (!pos) return;
+  try { await supabase.rpc('record_punch_location', { p_entry: entryId, p_kind: kind, p_lat: pos.lat, p_lng: pos.lng, p_acc: pos.acc }); } catch { /* ignore */ }
+}
 
 const ACTIVE_SELECT =
   '*, job_site:job_sites(id, name), ' +
@@ -48,11 +55,14 @@ export function useClockActions() {
 
   const clockIn = useMutation({
     mutationFn: async (input: { jobSiteId: string; note?: string | null }) => {
+      const pos = await getPosition();
       const { data, error } = await supabase.rpc('clock_in', {
         p_job_site_id: input.jobSiteId,
         p_note: input.note ?? null,
       });
       if (error) throw error;
+      const id = (data as { id?: string } | null)?.id;
+      if (id) await savePunchLocation(id, 'in', pos);
       return data;
     },
     onSuccess: settle,
@@ -76,11 +86,13 @@ export function useClockActions() {
 
   const clockOut = useMutation({
     mutationFn: async (input: { entryId: string; note?: string | null }) => {
+      const pos = await getPosition();
       const { data, error } = await supabase.rpc('clock_out', {
         p_time_entry_id: input.entryId,
         p_note: input.note ?? null,
       });
       if (error) throw error;
+      await savePunchLocation(input.entryId, 'out', pos);
       return data;
     },
     onSuccess: settle,

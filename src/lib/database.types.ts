@@ -143,6 +143,8 @@ export interface TimeEntry {
   clock_out: string | null;
   employee_note: string | null;
   owner_note: string | null;
+  in_lat?: number | null; in_lng?: number | null; in_dist?: number | null;
+  out_lat?: number | null; out_lng?: number | null; out_dist?: number | null;
   status: TimeEntryStatus;
   created_at: string;
   updated_at: string;

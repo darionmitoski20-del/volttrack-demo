@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
-import { Clock, Zap } from 'lucide-react';
+import { Clock, MapPin, Zap } from 'lucide-react';
+import { fmtDist, mapLink } from '@/lib/geo';
 import { formatDuration, formatTime } from '@/lib/datetime';
 import { useCompanyContext } from '@/hooks/useCompanyContext';
 import { useLiveEmployeeHours, useLiveHoursRealtime } from '@/hooks/useLiveHours';
@@ -50,6 +51,25 @@ export function LiveHoursPage() {
                         </div>
                       ) : (
                         <p className="text-xs text-ink-subtle">Not clocked in</p>
+                      )}
+                      {emp.activeShift && (
+                        emp.activeShift.lat != null && emp.activeShift.lng != null ? (
+                          <a
+                            href={mapLink(emp.activeShift.lat, emp.activeShift.lng)}
+                            target="_blank" rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className={`mt-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                              emp.activeShift.dist != null && emp.activeShift.dist > 300 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-50 text-emerald-700'
+                            }`}
+                          >
+                            <MapPin className="h-3 w-3" />
+                            {emp.activeShift.dist == null ? 'Location saved · map' : emp.activeShift.dist > 300 ? `${fmtDist(emp.activeShift.dist)} from site · map` : 'On site · map'}
+                          </a>
+                        ) : (
+                          <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-navy-100 px-2 py-0.5 text-[11px] font-medium text-ink-muted">
+                            <MapPin className="h-3 w-3" /> No location
+                          </span>
+                        )
                       )}
                     </div>
                   </div>

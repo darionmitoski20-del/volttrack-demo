@@ -38,6 +38,9 @@ export interface LiveEmployeeData {
   activeShift: {
     jobSiteName: string;
     clockIn: string;
+    lat: number | null;
+    lng: number | null;
+    dist: number | null;
   } | null;
 }
 
@@ -65,7 +68,7 @@ export function useLiveEmployeeHours() {
           .not('clock_out', 'is', null),
         supabase
           .from('time_entries')
-          .select('employee_id, clock_in, job_site:job_sites(name)')
+          .select('employee_id, clock_in, in_lat, in_lng, in_dist, job_site:job_sites(name)')
           .eq('company_id', companyId)
           .eq('status', 'active')
           .is('clock_out', null),
@@ -87,16 +90,18 @@ export function useLiveEmployeeHours() {
         weekTotals.set(e.employee_id, (weekTotals.get(e.employee_id) ?? 0) + Math.max(0, mins));
       }
 
-      const activeShifts = new Map<string, { jobSiteName: string; clockIn: string }>();
+      const activeShifts = new Map<string, NonNullable<LiveEmployeeData['activeShift']>>();
       // PostgREST types embedded relations as arrays; they're single rows here.
       for (const a of activeRes.data as unknown as {
         employee_id: string;
         clock_in: string;
+        in_lat: number | null; in_lng: number | null; in_dist: number | null;
         job_site: { name: string } | null;
       }[]) {
         activeShifts.set(a.employee_id, {
           jobSiteName: a.job_site?.name ?? 'Unknown',
           clockIn: a.clock_in,
+          lat: a.in_lat, lng: a.in_lng, dist: a.in_dist,
         });
       }
 

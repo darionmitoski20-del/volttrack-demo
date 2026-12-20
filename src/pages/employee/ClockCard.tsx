@@ -132,6 +132,7 @@ export function ClockCard() {
           >
             Clock In
           </Button>
+          <p className="flex items-center justify-center gap-1 text-center text-xs text-ink-subtle"><MapPin className="h-3 w-3" /> Your location is saved when you clock in and out. Allow location when your phone asks.</p>
         </div>
       ) : (
         <EmptyState
