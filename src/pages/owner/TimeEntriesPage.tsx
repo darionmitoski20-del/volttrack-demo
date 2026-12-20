@@ -21,6 +21,7 @@ import { Button } from '@/components/ui/Button';
 import { Select, Input } from '@/components/ui/form';
 import { QueryBoundary, EmptyState } from '@/components/ui/states';
 import { EditTimeEntryModal } from '@/components/forms/EditTimeEntryModal';
+import { CorrectionRequestsCard } from '@/components/CorrectionRequestsCard';
 
 function workedMinutes(e: TimeEntryDetail): number | null {
   if (!e.clock_out) return null;
@@ -91,6 +92,7 @@ export function TimeEntriesPage({ switcher }: { switcher?: React.ReactNode } = {
     <div>
       <PageHeader title="Timesheets" subtitle="Every shift: review, filter and correct recorded hours." />
       {switcher}
+      <CorrectionRequestsCard />
 
       {/* Quick range chips */}
       <div className="mb-3 flex flex-wrap gap-1.5">

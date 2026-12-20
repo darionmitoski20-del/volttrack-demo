@@ -17,6 +17,8 @@ import { EmptyState, SkeletonRows } from '@/components/ui/states';
 import { useState } from 'react';
 import { ClockCard } from './ClockCard';
 import { useTimeMode } from '@/hooks/useCompany';
+import { CorrectionRequestModal } from '@/components/forms/CorrectionRequestModal';
+import { useCorrections } from '@/hooks/useCorrections';
 import { AddHoursModal } from '@/components/forms/AddHoursModal';
 import { EditMyEntryModal } from '@/components/forms/EditMyEntryModal';
 
@@ -32,6 +34,8 @@ function Tile({ to, title, sub, warn }: { to: string; title: string; sub: string
 export function EmployeeDashboardPage() {
   const [showAddHours, setShowAddHours] = useState(false);
   const timeMode = useTimeMode();
+  const [showCorrection, setShowCorrection] = useState(false);
+  const myRequests = useCorrections();
   const [editing, setEditing] = useState<TimeEntryDetail | null>(null);
   const { profile } = useAuth();
   const { timezone, userId } = useCompanyContext();
@@ -95,6 +99,16 @@ export function EmployeeDashboardPage() {
 
       {/* Clock in / out with location */}
       {timeMode === 'clock' && <ClockCard />}
+      {timeMode === 'clock' && (
+        <div className="-mt-2 space-y-1 px-1 text-center">
+          <button type="button" onClick={() => setShowCorrection(true)} className="text-sm font-semibold text-navy-700 underline underline-offset-2">
+            Forgot to clock in or out?
+          </button>
+          {(myRequests.data ?? []).filter((r) => r.status === 'pending').length > 0 && (
+            <p className="text-xs text-ink-subtle">Waiting for your manager: {(myRequests.data ?? []).filter((r) => r.status === 'pending').length} request(s)</p>
+          )}
+        </div>
+      )}
 
       {/* Today */}
       <section className="space-y-3.5 rounded-[22px] bg-white p-[18px] shadow-[0_1px_2px_rgba(15,31,58,0.06),0_8px_24px_rgba(15,31,58,0.06)]">
@@ -208,6 +222,7 @@ export function EmployeeDashboardPage() {
         </CardBody>
       </Card>
 
+      <CorrectionRequestModal open={showCorrection} onClose={() => setShowCorrection(false)} />
       <AddHoursModal open={showAddHours} onClose={() => setShowAddHours(false)} />
       <EditMyEntryModal entry={editing} onClose={() => setEditing(null)} />
     </div>
