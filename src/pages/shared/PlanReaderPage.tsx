@@ -158,7 +158,7 @@ function UploadBox({ jobSiteId, label }: { jobSiteId: string; label: string }) {
         const msg = errorMessage(aiErr, '');
         showToast(
           msg.includes('API_KEY') || msg.includes('No AI key') ? 'AI summary is not set up yet' : 'AI summary failed',
-          msg.includes('API_KEY') || msg.includes('No AI key') ? 'Add an AI API key (Claude or OpenAI) in Supabase to turn it on.' : msg || 'Try again from the AI summary tab.',
+          msg.includes('API_KEY') || msg.includes('No AI key') ? 'Add an AI API key (Claude or OpenAI) to turn it on.' : msg || 'Try again from the AI summary tab.',
         );
       }
       qc.invalidateQueries({ queryKey: ['plan-ai-report'] });
@@ -202,8 +202,7 @@ function NoPlan({ jobSiteId, isOwner }: { jobSiteId: string; isOwner: boolean })
           <>
             <p className="text-sm text-ink-muted">
               Upload the project PDF (exported from AutoCAD / Bluebeam). Plan Reader finds the power, lighting, low-voltage and fire-alarm
-              sheets, counts every device and assigns it to a room. It takes about a minute. PDFs over 49 MB are read
-              too, but the original file is not stored (Supabase Free limit), so "Open PDF" will not be available.
+              sheets, counts every device and assigns it to a room. It takes about a minute.
             </p>
             <UploadBox jobSiteId={jobSiteId} label="Upload and read" />
           </>

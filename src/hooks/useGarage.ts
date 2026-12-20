@@ -29,8 +29,11 @@ export function useGaragePhotoUrls(items: GarageItem[] | undefined) {
     enabled: paths.length > 0,
     staleTime: 50 * 60 * 1000,
     queryFn: async (): Promise<Record<string, string>> => {
-      const { data } = await supabase.storage.from(BUCKET).createSignedUrls(paths, 3600);
       const out: Record<string, string> = {};
+      for (const p of paths) if (p.startsWith('demo/')) out[p] = `${import.meta.env.BASE_URL}${p}`;
+      const real = paths.filter((p) => !p.startsWith('demo/'));
+      if (!real.length) return out;
+      const { data } = await supabase.storage.from(BUCKET).createSignedUrls(real, 3600);
       for (const d of data ?? []) if (d.path && d.signedUrl) out[d.path] = d.signedUrl;
       return out;
     },

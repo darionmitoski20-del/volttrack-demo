@@ -213,6 +213,10 @@ export function useTeachSymbol(jobSiteId: string) {
   });
 }
 
+/** Demo files (paths like "demo/...") are plain files of the site, not in storage. */
+export const demoFileUrl = (path: string) => `${import.meta.env.BASE_URL}${path}`;
+export const isDemoFile = (path: string) => path.startsWith('demo/');
+
 /** Signed URLs for the sheet images (private bucket). */
 export function useSheetImages(sheets: PlanSheet[] | undefined) {
   const paths = (sheets ?? []).map((s) => s.image_path).filter((p): p is string => !!p);
@@ -221,9 +225,12 @@ export function useSheetImages(sheets: PlanSheet[] | undefined) {
     enabled: paths.length > 0,
     staleTime: 50 * 60 * 1000,
     queryFn: async (): Promise<Record<string, string>> => {
-      const { data, error } = await supabase.storage.from(BUCKET).createSignedUrls(paths, 3600);
-      if (error) throw error;
       const out: Record<string, string> = {};
+      for (const p of paths) if (isDemoFile(p)) out[p] = demoFileUrl(p);
+      const real = paths.filter((p) => !isDemoFile(p));
+      if (!real.length) return out;
+      const { data, error } = await supabase.storage.from(BUCKET).createSignedUrls(real, 3600);
+      if (error) throw error;
       for (const d of data ?? []) if (d.path && d.signedUrl) out[d.path] = d.signedUrl;
       return out;
     },
@@ -232,6 +239,7 @@ export function useSheetImages(sheets: PlanSheet[] | undefined) {
 
 /** Signed URL to open the original PDF (details, sections, notes). */
 export async function planPdfUrl(path: string) {
+  if (isDemoFile(path)) return demoFileUrl(path);
   const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, 3600);
   if (error) throw error;
   return data.signedUrl;
