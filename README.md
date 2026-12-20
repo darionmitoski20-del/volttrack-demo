@@ -3,7 +3,7 @@
 This is the demo copy of VoltTrack for prospective customers. Live: https://darionmitoski20-del.github.io/volttrack-demo
 
 - Own database (Supabase project `volttrack-demo`), separate from the main app.
-- All people, companies and job sites are made up. Everything is reset every night at 08:00 UTC (`demo_reset()` in `supabase/migrations/0049_demo_reset.sql`).
+- All people, companies and job sites are made up. Everything is reset every morning at 11:30 UTC (`demo_reset()` in `supabase/migrations/0049_demo_reset.sql`).
 - Push notifications and billing are off. AI has one small daily allowance for all visitors (`demo_ai_take()`).
 - Changes made in the main `volttrack` repo do not come here by themselves.
 

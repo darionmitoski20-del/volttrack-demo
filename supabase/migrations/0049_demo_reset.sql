@@ -3,7 +3,7 @@
 --
 -- demo_reset() throws away everything visitors entered and builds the demo
 -- company again: made-up crew, job sites, hours, bids, garage, vehicles, chat.
--- It runs every night at 08:00 UTC (3 AM in New York). Nothing here is real.
+-- It runs every morning at 11:30 UTC (6:30 AM in New York, 7:30 in summer), so the crew looks freshly clocked in. Nothing here is real.
 -- ============================================================================
 
 create or replace function public.demo_company_id() returns uuid
@@ -111,7 +111,7 @@ begin
   -- crew on site right now
   for i in 1..4 loop
     insert into time_entries (company_id, employee_id, job_site_id, clock_in, status)
-    values (c, crew[i], sites[1 + (i - 1) % array_length(sites, 1)], now() - interval '3 hours' - (i * interval '10 min'), 'active')
+    values (c, crew[i], sites[1 + (i - 1) % array_length(sites, 1)], now() - (i * interval '5 min'), 'active')
     on conflict do nothing;
   end loop;
 
@@ -186,7 +186,7 @@ begin
   insert into chat_messages (channel_id, sender_id, content, created_at) values
     (ch, crew[1], 'Panel LP-2 is in. Starting terminations tomorrow.', now() - interval '20 hours'),
     (ch, crew[3], 'We need two more boxes of 3/4 connectors at Riverside.', now() - interval '18 hours'),
-    (ch, crew[4], 'Ceiling grid is up at Oak Street, we can hang fixtures.', now() - interval '3 hours');
+    (ch, crew[4], 'Ceiling grid is up at Oak Street, we can hang fixtures.', now() - interval '15 hours');
 
   -- the wipe and rebuild write notifications / audit rows nobody needs
   delete from notifications where company_id = c;
@@ -251,7 +251,7 @@ do $$ begin
   perform cron.unschedule(jobid) from cron.job where jobname = 'demo-reset-nightly';
 exception when others then null;
 end $$;
-select cron.schedule('demo-reset-nightly', '0 8 * * *', 'select public.demo_reset()');
+select cron.schedule('demo-reset-nightly', '30 11 * * *', 'select public.demo_reset()');
 
 -- ---------------------------------------------------------------------------
 -- One small AI allowance per day for ALL demo visitors together (the link is
