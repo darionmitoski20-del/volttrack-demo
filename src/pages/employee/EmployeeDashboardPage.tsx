@@ -15,6 +15,7 @@ import type { TimeEntryDetail } from '@/hooks/types';
 import { Card, CardBody, CardHeader, CardTitle } from '@/components/ui/Card';
 import { EmptyState, SkeletonRows } from '@/components/ui/states';
 import { useState } from 'react';
+import { ClockCard } from './ClockCard';
 import { AddHoursModal } from '@/components/forms/AddHoursModal';
 import { EditMyEntryModal } from '@/components/forms/EditMyEntryModal';
 
@@ -89,6 +90,9 @@ export function EmployeeDashboardPage() {
           <h1 className="mt-0.5 text-[24px] font-extrabold leading-tight tracking-tight text-ink sm:text-[26px]">{hello}, {firstName}</h1>
         </div>
       </div>
+
+      {/* Clock in / out with location */}
+      <ClockCard />
 
       {/* Today */}
       <section className="space-y-3.5 rounded-[22px] bg-white p-[18px] shadow-[0_1px_2px_rgba(15,31,58,0.06),0_8px_24px_rgba(15,31,58,0.06)]">
