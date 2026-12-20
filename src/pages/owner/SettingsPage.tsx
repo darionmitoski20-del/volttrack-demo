@@ -6,7 +6,7 @@ import { Download, DatabaseBackup, FileStack, Ruler } from 'lucide-react';
 import { errorMessage } from '@/lib/supabase';
 import { COMMON_TIMEZONES } from '@/lib/datetime';
 import { useAuth } from '@/features/auth/AuthProvider';
-import { useCompany, useUpdateCompany, useBidsEnabled, useSetBidsEnabled, useBenderEnabled, useSetBenderEnabled } from '@/hooks/useCompany';
+import { useCompany, useUpdateCompany, useBidsEnabled, useSetBidsEnabled, useBenderEnabled, useSetBenderEnabled, useTimeMode, useSetTimeMode } from '@/hooks/useCompany';
 import { useRequestTimesheetSubmission } from '@/hooks/useTimesheets';
 import { useBackups, downloadBackup } from '@/hooks/useBackups';
 import { PageHeader } from '@/components/ui/widgets';
@@ -247,6 +247,8 @@ export function SettingsPage() {
         </form>
       )}
 
+      <TimeModeCard />
+
       <FeaturesCard />
 
       <Card>
@@ -296,6 +298,48 @@ export function SettingsPage() {
 }
 
 /** Owner turns parts of the app on or off. Saves right away, no Save button. */
+function TimeModeCard() {
+  const mode = useTimeMode();
+  const set = useSetTimeMode();
+  const shown = set.isPending && set.variables ? set.variables : mode;
+  const opts: { id: 'clock' | 'manual'; title: string; text: string }[] = [
+    { id: 'clock', title: 'Clock in / Clock out', text: 'Employees tap Clock In when they arrive and Clock Out when they leave. Their phone location is saved at both taps, and you see it in Live hours.' },
+    { id: 'manual', title: "Add today's hours", text: 'Employees type their start and end time themselves at the end of the day. No location.' },
+  ];
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-1.5">
+          How employees record hours
+          <InfoTooltip text="Choose one. Employees see only this option on their home screen. Hours already recorded stay as they are." />
+        </CardTitle>
+      </CardHeader>
+      <CardBody className="space-y-3">
+        {opts.map((o) => (
+          <button
+            key={o.id}
+            type="button"
+            role="radio"
+            aria-checked={shown === o.id}
+            disabled={set.isPending}
+            onClick={() => shown !== o.id && set.mutate(o.id)}
+            className={`flex w-full items-start gap-3 rounded-xl border p-3 text-left transition-colors ${shown === o.id ? 'border-volt-500 bg-volt-50' : 'border-navy-100 hover:bg-navy-50'}`}
+          >
+            <span className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 ${shown === o.id ? 'border-volt-500' : 'border-navy-200'}`}>
+              {shown === o.id && <span className="h-2.5 w-2.5 rounded-full bg-volt-500" />}
+            </span>
+            <span>
+              <span className="block text-sm font-semibold text-ink">{o.title}</span>
+              <span className="block text-xs text-ink-subtle">{o.text}</span>
+            </span>
+          </button>
+        ))}
+        {set.isError && <p role="alert" className="text-xs font-medium text-red-600">{errorMessage(set.error, 'Could not save.')}</p>}
+      </CardBody>
+    </Card>
+  );
+}
+
 function FeaturesCard() {
   const company = useCompany();
   const bidsEnabled = useBidsEnabled();

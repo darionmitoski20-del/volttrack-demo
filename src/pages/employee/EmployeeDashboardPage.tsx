@@ -16,6 +16,7 @@ import { Card, CardBody, CardHeader, CardTitle } from '@/components/ui/Card';
 import { EmptyState, SkeletonRows } from '@/components/ui/states';
 import { useState } from 'react';
 import { ClockCard } from './ClockCard';
+import { useTimeMode } from '@/hooks/useCompany';
 import { AddHoursModal } from '@/components/forms/AddHoursModal';
 import { EditMyEntryModal } from '@/components/forms/EditMyEntryModal';
 
@@ -30,6 +31,7 @@ function Tile({ to, title, sub, warn }: { to: string; title: string; sub: string
 
 export function EmployeeDashboardPage() {
   const [showAddHours, setShowAddHours] = useState(false);
+  const timeMode = useTimeMode();
   const [editing, setEditing] = useState<TimeEntryDetail | null>(null);
   const { profile } = useAuth();
   const { timezone, userId } = useCompanyContext();
@@ -92,7 +94,7 @@ export function EmployeeDashboardPage() {
       </div>
 
       {/* Clock in / out with location */}
-      <ClockCard />
+      {timeMode === 'clock' && <ClockCard />}
 
       {/* Today */}
       <section className="space-y-3.5 rounded-[22px] bg-white p-[18px] shadow-[0_1px_2px_rgba(15,31,58,0.06),0_8px_24px_rgba(15,31,58,0.06)]">
@@ -107,12 +109,14 @@ export function EmployeeDashboardPage() {
           <p className="text-right text-[13px] text-ink-muted">This week<br /><b className="text-[15px] text-ink">{fmt(s?.weekMinutes)} of 40h</b></p>
         </div>
         <div className="h-2 overflow-hidden rounded-full bg-navy-50"><div className="h-full rounded-full bg-volt-500" style={{ width: `${weekPct}%` }} /></div>
-        <button
-          onClick={() => setShowAddHours(true)}
-          className="h-[54px] w-full rounded-2xl bg-volt-500 text-[17px] font-bold text-navy-900 transition-colors hover:bg-volt-400 active:bg-volt-600"
-        >
-          Add today's hours
-        </button>
+        {timeMode === 'manual' && (
+          <button
+            onClick={() => setShowAddHours(true)}
+            className="h-[54px] w-full rounded-2xl bg-volt-500 text-[17px] font-bold text-navy-900 transition-colors hover:bg-volt-400 active:bg-volt-600"
+          >
+            Add today's hours
+          </button>
+        )}
         {toSubmitValue !== '0m' && (
           <Link to="/me/timesheets" className="flex justify-between border-t border-navy-50 pt-3 text-sm">
             <span className="text-ink-muted">Timesheet to submit</span>
@@ -198,7 +202,7 @@ export function EmployeeDashboardPage() {
             <EmptyState
               icon={Clock}
               title="No shifts yet"
-              description="Tap Add hours to record your first shift."
+              description="Your shifts will show here."
             />
           )}
         </CardBody>

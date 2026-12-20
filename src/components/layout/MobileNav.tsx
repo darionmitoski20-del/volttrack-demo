@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
-import { Home, MapPin, Menu, MessageSquare, Plus, Sparkles, Users } from 'lucide-react';
+import { Link, NavLink, useLocation } from 'react-router-dom';
+import { Clock, Home, MapPin, Menu, MessageSquare, Plus, Sparkles, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/features/auth/AuthProvider';
-import { useBidsEnabled, useBenderEnabled } from '@/hooks/useCompany';
+import { useBidsEnabled, useBenderEnabled, useTimeMode } from '@/hooks/useCompany';
 import { mobileNavFor } from './nav';
 import { MoreSheet } from './MoreSheet';
 import { ChatBadge } from '@/components/chat/ChatBadge';
@@ -33,6 +33,7 @@ export function MobileNav() {
   const benderEnabled = useBenderEnabled();
   const items = mobileNavFor(role ?? 'employee', { bidsEnabled, benderEnabled });
   const [showAddHours, setShowAddHours] = useState(false);
+  const timeMode = useTimeMode();
   const [moreOpen, setMoreOpen] = useState(false);
   const { pathname } = useLocation();
   useEffect(() => setMoreOpen(false), [pathname]);
@@ -55,13 +56,23 @@ export function MobileNav() {
             <>
               {EMPLOYEE_LEFT.map((t) => <BottomLink key={t.to} tab={t} />)}
               <div className="flex justify-center">
-                <button
-                  onClick={() => setShowAddHours(true)}
-                  aria-label="Add work hours"
-                  className="-mt-6 grid h-[58px] w-[58px] place-items-center rounded-full bg-navy-900 text-volt-500 shadow-[0_8px_20px_rgba(15,31,58,0.3)] transition-transform active:scale-95"
-                >
-                  <Plus className="h-7 w-7" strokeWidth={2.6} />
-                </button>
+                {timeMode === 'manual' ? (
+                  <button
+                    onClick={() => setShowAddHours(true)}
+                    aria-label="Add work hours"
+                    className="-mt-6 grid h-[58px] w-[58px] place-items-center rounded-full bg-navy-900 text-volt-500 shadow-[0_8px_20px_rgba(15,31,58,0.3)] transition-transform active:scale-95"
+                  >
+                    <Plus className="h-7 w-7" strokeWidth={2.6} />
+                  </button>
+                ) : (
+                  <Link
+                    to="/me"
+                    aria-label="Clock in or out"
+                    className="-mt-6 grid h-[58px] w-[58px] place-items-center rounded-full bg-navy-900 text-volt-500 shadow-[0_8px_20px_rgba(15,31,58,0.3)] transition-transform active:scale-95"
+                  >
+                    <Clock className="h-7 w-7" strokeWidth={2.4} />
+                  </Link>
+                )}
               </div>
               {EMPLOYEE_RIGHT.map((t) => <BottomLink key={t.to} tab={t} />)}
             </>

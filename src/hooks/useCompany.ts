@@ -130,3 +130,23 @@ export function useSetBenderEnabled() {
     },
   });
 }
+
+/** How the crew records hours: Clock in/out (default) or "Add today's hours". Exactly one. */
+export function useTimeMode(): 'clock' | 'manual' {
+  const company = useCompany();
+  return company.data?.time_mode === 'manual' ? 'manual' : 'clock';
+}
+
+export function useSetTimeMode() {
+  const { companyId } = useCompanyContext();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (mode: 'clock' | 'manual') => {
+      const { error } = await supabase.from('companies').update({ time_mode: mode } as never).eq('id', companyId);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['company', companyId] });
+    },
+  });
+}
