@@ -1,0 +1,90 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { supabase } from '@/lib/supabase';
+import { useCompanyContext } from './useCompanyContext';
+import type { ScheduleCrew, ScheduleSite } from '@/lib/database.types';
+
+export type SiteDay = ScheduleSite & {
+  site: { id: string; name: string; address: string | null } | null;
+  crew: (ScheduleCrew & { person: { full_name: string } | null })[];
+};
+
+/** Day key in the company's time zone, n days from today. */
+export function dayKey(tz: string, plus = 0) {
+  const d = new Date(`${new Date().toLocaleDateString('en-CA', { timeZone: tz })}T12:00:00`);
+  d.setDate(d.getDate() + plus);
+  return d.toLocaleDateString('en-CA');
+}
+export const addDays = (key: string, n: number) => { const d = new Date(`${key}T12:00:00`); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA'); };
+export const fmtTime = (t: string) => { const [h = 0, m = 0] = t.split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`; };
+export const fmtDay = (key: string, opts: Intl.DateTimeFormatOptions = { weekday: 'short', month: 'short', day: 'numeric' }) => new Date(`${key}T12:00:00`).toLocaleDateString('en-US', opts);
+
+export function useSchedule(from: string, to: string) {
+  const { companyId } = useCompanyContext();
+  return useQuery({
+    queryKey: ['schedule', companyId, from, to],
+    queryFn: async (): Promise<SiteDay[]> => {
+      const { data, error } = await supabase.from('schedule_sites')
+        .select('*, site:job_sites(id, name, address), crew:schedule_crew(*, person:profiles(full_name))')
+        .eq('company_id', companyId).gte('day', from).lte('day', to).order('start_time');
+      if (error) throw error;
+      return data as never;
+    },
+  });
+}
+
+const inv = (qc: ReturnType<typeof useQueryClient>) => void qc.invalidateQueries({ queryKey: ['schedule'] });
+
+export function useScheduleActions() {
+  const { companyId } = useCompanyContext();
+  const qc = useQueryClient();
+  const useAct = <A,>(fn: (a: A) => Promise<unknown>) => useMutation({ mutationFn: fn, onSuccess: () => inv(qc) });
+
+  /** Put a job site on a day (or change its time / note). Returns the row id. */
+  const saveSite = useAct(async ({ day, jobSiteId, start, note }: { day: string; jobSiteId: string; start?: string; note?: string | null }) => {
+    const row: Record<string, unknown> = { company_id: companyId, day, job_site_id: jobSiteId };
+    if (start) row.start_time = start;
+    if (note !== undefined) row.note = note;
+    const { data, error } = await supabase.from('schedule_sites').upsert(row as never, { onConflict: 'company_id,day,job_site_id' }).select('id').single();
+    if (error) throw error;
+    return (data as { id: string }).id;
+  });
+  const removeSite = useAct(async (id: string) => {
+    const { error } = await supabase.from('schedule_sites').delete().eq('id', id);
+    if (error) throw error;
+  });
+  /** Send a person to a job site that day (or nowhere when scheduleId is null). */
+  const assign = useAct(async ({ day, userId, scheduleId }: { day: string; userId: string; scheduleId: string | null }) => {
+    const { error: e1 } = await supabase.from('schedule_crew').delete().eq('company_id', companyId).eq('day', day).eq('user_id', userId);
+    if (e1) throw e1;
+    if (scheduleId) {
+      const { error } = await supabase.from('schedule_crew').insert({ schedule_id: scheduleId, company_id: companyId, day, user_id: userId } as never);
+      if (error) throw error;
+    }
+  });
+  /** Copy one day's job sites, times, notes and crew onto another day (replaces it). */
+  const copyDay = useAct(async ({ from, to }: { from: string; to: string }) => {
+    const { data: src, error } = await supabase.from('schedule_sites').select('*, crew:schedule_crew(user_id)').eq('company_id', companyId).eq('day', from);
+    if (error) throw error;
+    if (!src?.length) throw new Error('Nothing to copy on that day.');
+    await supabase.from('schedule_sites').delete().eq('company_id', companyId).eq('day', to);
+    for (const s of src as (ScheduleSite & { crew: { user_id: string }[] })[]) {
+      const { data: row, error: e2 } = await supabase.from('schedule_sites').insert({ company_id: companyId, day: to, job_site_id: s.job_site_id, start_time: s.start_time, note: s.note } as never).select('id').single();
+      if (e2) throw e2;
+      const id = (row as { id: string }).id;
+      if (s.crew.length) {
+        const { error: e3 } = await supabase.from('schedule_crew').insert(s.crew.map((c) => ({ schedule_id: id, company_id: companyId, day: to, user_id: c.user_id })) as never);
+        if (e3) throw e3;
+      }
+    }
+  });
+  const send = useAct(async (day: string) => {
+    const { data, error } = await (supabase.rpc as unknown as (f: string, a: object) => Promise<{ data: number; error: { message: string } | null }>)('schedule_send', { p_company: companyId, p_day: day });
+    if (error) throw new Error(error.message);
+    return data;
+  });
+  const seen = useAct(async (day: string) => {
+    const { error } = await (supabase.rpc as unknown as (f: string, a: object) => Promise<{ error: { message: string } | null }>)('schedule_seen', { p_company: companyId, p_day: day });
+    if (error) throw new Error(error.message);
+  });
+  return { saveSite, removeSite, assign, copyDay, send, seen };
+}

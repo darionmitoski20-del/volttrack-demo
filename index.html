@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/volt.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#0d1526" />
+    <meta name="description" content="VoltTrack — workforce & work-hours management for electrical contractors." />
+    <title>VoltTrack</title>
+    <script>
+      // An old cached page can point at app files that a new release removed: reload once to get the new ones.
+      window.addEventListener('error', function (e) {
+        var t = e.target;
+        if (!t || (t.tagName !== 'SCRIPT' && t.tagName !== 'LINK')) return;
+        var src = t.src || t.href || '';
+        if (src.indexOf('/assets/') < 0) return;
+        try { if (sessionStorage.getItem('vt-reloaded')) return; sessionStorage.setItem('vt-reloaded', '1'); } catch (x) { return; }
+        location.reload();
+      }, true);
+      window.addEventListener('load', function () { setTimeout(function () { try { sessionStorage.removeItem('vt-reloaded'); } catch (x) {} }, 5000); });
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

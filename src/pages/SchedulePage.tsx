@@ -1,0 +1,255 @@
+import { useEffect, useMemo, useState } from 'react';
+import { X } from 'lucide-react';
+import { useAuth } from '@/features/auth/AuthProvider';
+import { useCompanyContext } from '@/hooks/useCompanyContext';
+import { useEmployees } from '@/hooks/useEmployees';
+import { useJobSites } from '@/hooks/useJobSites';
+import { useVehicles } from '@/hooks/useVehicles';
+import { addDays, dayKey, fmtDay, fmtTime, useSchedule, useScheduleActions, type SiteDay } from '@/hooks/useSchedule';
+import { errorMessage } from '@/lib/supabase';
+import { cn } from '@/lib/utils';
+
+const initials = (name?: string | null) => (name ?? '?').split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+
+/** Schedule: owner plans who goes where; the employee sees his days. */
+export function SchedulePage() {
+  const { role } = useAuth();
+  return role === 'owner' ? <OwnerSchedule /> : <MySchedule />;
+}
+
+// ============================================================================ owner
+
+function OwnerSchedule() {
+  const { timezone } = useCompanyContext();
+  const today = dayKey(timezone);
+  const days = useMemo(() => Array.from({ length: 14 }, (_, i) => addDays(today, i)), [today]);
+  const [day, setDay] = useState(() => addDays(today, 1));
+  const sched = useSchedule(addDays(today, -7), days[days.length - 1]!);
+  const employees = useEmployees();
+  const sites = useJobSites();
+  const act = useScheduleActions();
+  const [sheet, setSheet] = useState<null | { kind: 'person'; userId: string } | { kind: 'addTo'; row: SiteDay } | { kind: 'site'; row: SiteDay } | { kind: 'newSite' }>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 2400); return () => clearTimeout(t); }, [toast]);
+
+  const rows = (sched.data ?? []).filter((r) => r.day === day);
+  const people = (employees.data ?? []).filter((m) => m.status === 'active' && m.profile && m.role !== 'owner');
+  const busy = new Set(rows.flatMap((r) => r.crew.map((c) => c.user_id)));
+  const free = people.filter((p) => !busy.has(p.user_id));
+  const sent = rows.length > 0 && rows.every((r) => r.sent_at);
+  const daysWithPlan = new Set((sched.data ?? []).map((r) => r.day));
+  const name = (uid: string) => people.find((p) => p.user_id === uid)?.profile?.full_name ?? 'Someone';
+
+  const fail = (e: unknown) => setError(errorMessage(e));
+  const moveTo = async (userId: string, row: SiteDay | null) => {
+    setSheet(null); setError(null);
+    try { await act.assign.mutateAsync({ day, userId, scheduleId: row?.id ?? null }); } catch (e) { fail(e); }
+  };
+
+  return (
+    <div className="-mx-4 -mt-5 min-h-full bg-[#f6f7fb] px-4 pb-32 pt-5 lg:mx-0 lg:mt-0 lg:rounded-2xl lg:p-6">
+      <p className="text-sm text-ink-muted">Crew schedule</p>
+      <h1 className="text-[26px] font-extrabold tracking-tight text-ink">Schedule</h1>
+
+      <div className="-mx-1 mt-3.5 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
+        {days.map((d) => (
+          <button key={d} type="button" onClick={() => setDay(d)} className={cn('w-[52px] shrink-0 rounded-2xl py-2 text-center', d === day ? 'bg-navy-900 text-white' : 'bg-white text-ink')}>
+            <span className={cn('block text-[11px] font-semibold', d === day ? 'text-navy-300' : 'text-ink-muted')}>{d === today ? 'Today' : fmtDay(d, { weekday: 'short' })}</span>
+            <b className="block text-[17px]">{Number(d.slice(8))}</b>
+            <i className={cn('mx-auto mt-1 block h-[5px] w-[5px] rounded-full bg-volt-500', !daysWithPlan.has(d) && 'invisible')} />
+          </button>
+        ))}
+      </div>
+      <p className="mt-3 text-sm font-semibold text-ink">{fmtDay(day, { weekday: 'long', month: 'long', day: 'numeric' })}</p>
+
+      {error && <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+
+      {rows.map((r) => (
+        <section key={r.id} className="mt-3 rounded-[22px] bg-white p-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[17px] font-bold text-ink">{r.site?.name ?? 'Job site'}</p>
+              {r.site?.address && <p className="mt-0.5 truncate text-[13px] text-ink-muted">{r.site.address}</p>}
+            </div>
+            <button type="button" onClick={() => setSheet({ kind: 'site', row: r })} className="shrink-0 rounded-[10px] bg-[#eef2fb] px-2.5 py-1.5 text-sm font-bold text-ink">{fmtTime(r.start_time)}</button>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {r.crew.map((c) => (
+              <button key={c.id} type="button" onClick={() => setSheet({ kind: 'person', userId: c.user_id })} className="flex items-center gap-1.5 rounded-full bg-[#f3f4f6] py-1 pl-1 pr-2.5 text-[13px] font-semibold text-ink">
+                <span className="grid h-[26px] w-[26px] place-items-center rounded-full bg-navy-900 text-[11px] font-bold text-white">{initials(c.person?.full_name)}</span>
+                {(c.person?.full_name ?? '').split(' ')[0]}
+                {r.sent_at && <span className={cn('text-[11px]', c.seen_at ? 'font-bold text-emerald-700' : 'font-semibold text-ink-muted')}>{c.seen_at ? 'seen' : 'sent'}</span>}
+              </button>
+            ))}
+            <button type="button" onClick={() => setSheet({ kind: 'addTo', row: r })} className="rounded-full border-[1.5px] border-dashed border-[#c9cfdb] px-3 py-1 text-[13px] font-semibold text-ink-muted">+ Add</button>
+          </div>
+          {r.note && <p className="mt-2.5 rounded-xl bg-amber-50 px-2.5 py-2 text-[13px] text-amber-900">{r.note}</p>}
+        </section>
+      ))}
+
+      {sched.isLoading ? <div className="mt-3 h-32 animate-pulse rounded-[22px] bg-white" /> : (
+        <button type="button" onClick={() => setSheet({ kind: 'newSite' })} className="mt-3 h-12 w-full rounded-[14px] bg-white text-sm font-semibold text-navy-900">+ Add a job site to this day</button>
+      )}
+
+      <div className="mt-4">
+        <h2 className="mb-2 text-[15px] font-bold text-ink-muted">Not scheduled ({free.length})</h2>
+        <div className="flex flex-wrap gap-1.5">
+          {free.map((p) => (
+            <button key={p.user_id} type="button" onClick={() => setSheet({ kind: 'person', userId: p.user_id })} className="flex items-center gap-1.5 rounded-full bg-white py-1 pl-1 pr-3 text-[13px] font-semibold text-ink">
+              <span className="grid h-[26px] w-[26px] place-items-center rounded-full bg-[#9ca3af] text-[11px] font-bold text-white">{initials(p.profile?.full_name)}</span>
+              {p.profile?.full_name}
+            </button>
+          ))}
+          {!free.length && <span className="text-sm text-ink-muted">{people.length ? 'Everyone has a job site.' : 'Invite your crew first.'}</span>}
+        </div>
+      </div>
+
+      {/* bottom actions */}
+      <div className="fixed bottom-[calc(76px+env(safe-area-inset-bottom))] left-0 right-0 z-20 bg-gradient-to-t from-[#f6f7fb] via-[#f6f7fb] to-transparent px-4 pb-3 pt-6 lg:static lg:mt-6 lg:bg-none lg:p-0">
+        {rows.length > 0 && sent ? (
+          <button type="button" disabled={act.send.isPending} onClick={() => act.send.mutate(day, { onSuccess: () => setToast('Changes sent to the crew'), onError: fail })} className="h-[54px] w-full rounded-2xl bg-white text-base font-bold text-navy-900">Sent · Send changes</button>
+        ) : (
+          <div className="flex gap-2">
+            <button type="button" disabled={act.copyDay.isPending} onClick={() => act.copyDay.mutate({ from: addDays(day, -1), to: day }, { onSuccess: () => setToast(`Copied ${fmtDay(addDays(day, -1))}`), onError: fail })} className="h-[54px] shrink-0 rounded-2xl bg-white px-4 text-sm font-semibold text-navy-900">Copy previous day</button>
+            <button type="button" disabled={!rows.length || act.send.isPending} onClick={() => act.send.mutate(day, { onSuccess: (n) => setToast(`Sent — ${n} people got a notification`), onError: fail })} className="h-[54px] flex-1 rounded-2xl bg-volt-500 text-base font-bold text-navy-900 disabled:opacity-50">Send to crew</button>
+          </div>
+        )}
+      </div>
+
+      {toast && <div className="fixed bottom-[calc(150px+env(safe-area-inset-bottom))] left-4 right-4 z-40 rounded-[14px] bg-navy-900 px-3.5 py-3 text-sm text-white lg:left-auto lg:right-8 lg:w-80">{toast}</div>}
+
+      {sheet?.kind === 'person' && (
+        <Sheet onClose={() => setSheet(null)} title={name(sheet.userId)} sub={`Where does ${name(sheet.userId).split(' ')[0]} go?`}>
+          {rows.map((r) => (
+            <Opt key={r.id} on={r.crew.some((c) => c.user_id === sheet.userId)} onClick={() => void moveTo(sheet.userId, r)} title={r.site?.name ?? ''} sub={`${r.crew.length} people · ${fmtTime(r.start_time)}`} />
+          ))}
+          {!rows.length && <p className="mt-2 text-sm text-ink-muted">Add a job site to this day first.</p>}
+          <Opt on={false} onClick={() => void moveTo(sheet.userId, null)} title="Not working this day" />
+        </Sheet>
+      )}
+      {sheet?.kind === 'addTo' && (
+        <Sheet onClose={() => setSheet(null)} title={`Add to ${sheet.row.site?.name ?? ''}`}>
+          {people.filter((p) => !sheet.row.crew.some((c) => c.user_id === p.user_id)).map((p) => {
+            const at = rows.find((r) => r.crew.some((c) => c.user_id === p.user_id));
+            return <Opt key={p.user_id} on={false} onClick={() => void moveTo(p.user_id, sheet.row)} title={p.profile?.full_name ?? ''} sub={at ? `Now at ${at.site?.name}` : 'Free'} />;
+          })}
+        </Sheet>
+      )}
+      {sheet?.kind === 'site' && <SiteSheet row={sheet.row} onClose={() => setSheet(null)} onError={fail} />}
+      {sheet?.kind === 'newSite' && (
+        <Sheet onClose={() => setSheet(null)} title="Add a job site">
+          {(sites.data ?? []).filter((s) => s.status !== 'completed' && s.status !== 'archived' && !rows.some((r) => r.job_site_id === s.id)).map((s) => (
+            <Opt key={s.id} on={false} title={s.name} sub={s.address ?? ''} onClick={() => { setSheet(null); act.saveSite.mutate({ day, jobSiteId: s.id }, { onError: fail }); }} />
+          ))}
+        </Sheet>
+      )}
+    </div>
+  );
+}
+
+function SiteSheet({ row, onClose, onError }: { row: SiteDay; onClose: () => void; onError: (e: unknown) => void }) {
+  const act = useScheduleActions();
+  const [time, setTime] = useState(row.start_time.slice(0, 5));
+  const [note, setNote] = useState(row.note ?? '');
+  return (
+    <Sheet onClose={onClose} title={row.site?.name ?? 'Job site'}>
+      <label className="mt-3 block text-sm text-ink-muted">Start time</label>
+      <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className="mt-1.5 h-12 w-full rounded-[14px] border border-[#eceef3] bg-white px-3 text-[15px]" />
+      <label className="mt-3 block text-sm text-ink-muted">Note for the crew</label>
+      <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Bring the bender, meet the inspector…" className="mt-1.5 w-full rounded-[14px] border border-[#eceef3] bg-white px-3 py-2.5 text-[15px]" />
+      <button type="button" onClick={() => { act.saveSite.mutate({ day: row.day, jobSiteId: row.job_site_id, start: time || '07:00', note: note.trim() || null }, { onSuccess: onClose, onError }); }} className="mt-4 h-[54px] w-full rounded-2xl bg-volt-500 text-base font-bold text-navy-900">Save</button>
+      <button type="button" onClick={() => { if (window.confirm('Remove this job site and its crew from this day?')) act.removeSite.mutate(row.id, { onSuccess: onClose, onError }); }} className="mt-2 h-11 w-full rounded-[14px] bg-white text-sm font-semibold text-red-700">Remove from this day</button>
+    </Sheet>
+  );
+}
+
+// ============================================================================ employee
+
+function MySchedule() {
+  const { timezone, userId } = useCompanyContext();
+  const today = dayKey(timezone);
+  const until = addDays(today, 13);
+  const sched = useSchedule(today, until);
+  const vehicles = useVehicles();
+  const act = useScheduleActions();
+  const mine = (d: string) => (sched.data ?? []).find((r) => r.day === d && r.crew.some((c) => c.user_id === userId));
+  const days = Array.from({ length: 7 }, (_, i) => addDays(today, i));
+  const nextDay = Array.from({ length: 14 }, (_, i) => addDays(today, i)).find((d) => mine(d)?.sent_at) ?? null;
+  const next = nextDay ? mine(nextDay)! : null;
+  const meRow = next?.crew.find((c) => c.user_id === userId);
+  const others = next?.crew.filter((c) => c.user_id !== userId).map((c) => (c.person?.full_name ?? '').split(' ')[0]) ?? [];
+  const van = (vehicles.data ?? []).find((v) => v.driver_id === userId);
+  const label = nextDay === today ? 'Today' : nextDay === addDays(today, 1) ? 'Tomorrow' : nextDay ? fmtDay(nextDay, { weekday: 'long' }) : '';
+
+  return (
+    <div className="-mx-4 -mt-5 min-h-full bg-[#f6f7fb] px-4 pb-10 pt-5 lg:mx-0 lg:mt-0 lg:rounded-2xl lg:p-6">
+      <p className="text-sm text-ink-muted">Where you work</p>
+      <h1 className="text-[26px] font-extrabold tracking-tight text-ink">My schedule</h1>
+
+      {sched.isLoading ? <div className="mt-3.5 h-44 animate-pulse rounded-3xl bg-white" /> : next ? (
+        <section className="mt-3.5 rounded-3xl bg-navy-900 p-[18px] text-white">
+          <p className="text-[13px] font-semibold text-navy-300">{label} · {fmtDay(nextDay!)}</p>
+          <p className="mt-1 text-[22px] font-extrabold leading-tight">{next.site?.name}</p>
+          {next.site?.address && <p className="mt-0.5 text-sm text-[#d5dcea]">{next.site.address}</p>}
+          <div className="mt-3 flex flex-wrap gap-2 text-[13px] font-semibold">
+            <span className="rounded-[10px] bg-white/10 px-2.5 py-1.5">Start {fmtTime(next.start_time)}</span>
+            {others.length > 0 && <span className="rounded-[10px] bg-white/10 px-2.5 py-1.5">With {others.join(', ')}</span>}
+            {van && <span className="rounded-[10px] bg-white/10 px-2.5 py-1.5">{van.name}</span>}
+          </div>
+          {next.note && <p className="mt-3 rounded-xl bg-volt-500 px-3 py-2 text-sm font-semibold text-navy-900">{next.note}</p>}
+          <div className="mt-3.5 flex gap-2">
+            {meRow?.seen_at
+              ? <div className="grid h-12 flex-1 place-items-center rounded-[14px] bg-white/10 font-bold">Got it ✓</div>
+              : <button type="button" disabled={act.seen.isPending} onClick={() => act.seen.mutate(nextDay!)} className="h-12 flex-1 rounded-[14px] bg-volt-500 font-bold text-navy-900">Got it</button>}
+            {next.site?.address && <a href={`https://maps.google.com/?q=${encodeURIComponent(next.site.address)}`} target="_blank" rel="noreferrer" className="grid h-12 place-items-center rounded-[14px] bg-white/10 px-4 text-sm font-semibold">Directions</a>}
+          </div>
+        </section>
+      ) : (
+        <p className="mt-3.5 rounded-[22px] bg-white p-4 text-sm text-ink-muted">No schedule from the owner yet.</p>
+      )}
+
+      <section className="mt-3 rounded-[22px] bg-white px-4 py-1">
+        {days.map((d, i) => {
+          const m = mine(d);
+          return (
+            <div key={d} className={cn('flex items-center justify-between gap-3 py-3 text-sm', i > 0 && 'border-t border-[#f0f2f6]')}>
+              <b className="text-ink">{d === today ? 'Today' : fmtDay(d, { weekday: 'short', day: 'numeric' })}</b>
+              <span className="min-w-0 text-right">
+                {m?.sent_at ? <>{m.site?.name}<br /><span className="text-[13px] text-ink-muted">{fmtTime(m.start_time)}</span></> : <span className="text-[13px] text-ink-muted">Not scheduled yet</span>}
+              </span>
+            </div>
+          );
+        })}
+      </section>
+      <p className="mt-3 text-center text-xs text-ink-muted">You get a notification when the owner sends or changes your day.</p>
+    </div>
+  );
+}
+
+// ============================================================================ bits
+
+function Sheet({ title, sub, onClose, children }: { title: string; sub?: string; onClose: () => void; children: React.ReactNode }) {
+  return (
+    <div className="fixed inset-0 z-50 flex flex-col justify-end sm:items-center sm:justify-center" role="dialog" aria-modal="true" aria-label={title}>
+      <button type="button" aria-label="Close" className="absolute inset-0 bg-ink/40" onClick={onClose} />
+      <div className="relative max-h-[88vh] w-full overflow-y-auto rounded-t-[28px] bg-[#f6f7fb] px-[18px] pt-3 sm:max-w-md sm:rounded-[28px]" style={{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}>
+        <div className="mx-auto mb-3 h-[5px] w-10 rounded-full bg-[#c9cfdb] sm:hidden" />
+        <div className="flex items-start justify-between gap-3">
+          <div><h2 className="text-xl font-extrabold text-ink">{title}</h2>{sub && <p className="text-sm text-ink-muted">{sub}</p>}</div>
+          <button type="button" onClick={onClose} aria-label="Close" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-ink-muted"><X className="h-5 w-5" /></button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function Opt({ title, sub, on, onClick }: { title: string; sub?: string; on: boolean; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className={cn('mt-2 block w-full rounded-2xl bg-white px-4 py-3.5 text-left', on && 'ring-2 ring-navy-900')}>
+      <b className="block text-[15px] text-ink">{title}</b>
+      {sub && <span className="block text-[13px] text-ink-muted">{sub}</span>}
+    </button>
+  );
+}

@@ -1,0 +1,84 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --focus: 245 196 0; /* electric yellow, used for focus rings */
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* iPhone: the page must never slide left/right. Wide parts (tables, tabs,
+     the plan) scroll inside their own box instead. */
+  /* clip (not hidden): it does not break the sticky header / bottom bar */
+  html, body, #root {
+    max-width: 100%;
+    overflow-x: clip;
+    overscroll-behavior-x: none;
+  }
+
+  /* Safari gives date/time inputs a fixed minimum width that can push
+     the page wider than the phone. */
+  input[type='date'], input[type='time'], input[type='datetime-local'], input[type='month'] {
+    min-width: 0;
+    max-width: 100%;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  input::-webkit-date-and-time-value { text-align: left; }
+
+  body {
+    @apply bg-navy-50 text-ink antialiased;
+    font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
+      Helvetica, Arial, sans-serif;
+  }
+
+  /* Consistent, visible focus for keyboard users everywhere. */
+  :focus-visible {
+    @apply outline-none ring-2 ring-volt-500 ring-offset-2 ring-offset-white rounded-md;
+  }
+
+  /* Prevent iOS zoom on input focus */
+  @supports (-webkit-touch-callout: none) {
+    input, select, textarea {
+      font-size: 16px !important;
+    }
+  }
+
+  /* Respect users who prefer reduced motion. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.001ms !important;
+    }
+  }
+}
+
+@layer components {
+  /* Skeleton shimmer used by the Skeleton component. */
+  .skeleton {
+    @apply relative overflow-hidden rounded-md bg-navy-100/70;
+  }
+  .skeleton::after {
+    content: '';
+    @apply absolute inset-0 -translate-x-full animate-shimmer;
+    background-image: linear-gradient(
+      90deg,
+      transparent,
+      rgba(255, 255, 255, 0.65),
+      transparent
+    );
+  }
+
+  /* App scroll containers keep momentum on touch devices. */
+  .scroll-touch {
+    -webkit-overflow-scrolling: touch;
+  }
+}
