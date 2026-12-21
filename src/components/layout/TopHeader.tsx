@@ -78,7 +78,7 @@ export function TopHeader() {
         </div>
 
       <div className="flex items-center gap-2">
-        {role === 'owner' && <HeaderSearch />}
+        <HeaderSearch />
         <NotificationsBell />
         <span className="mx-1 hidden h-6 w-px bg-navy-100 sm:block" />
         <div className="relative">
