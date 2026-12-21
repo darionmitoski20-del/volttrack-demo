@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, NavLink } from 'react-router-dom';
 import { Building2, ChevronDown, LogOut, UserRound, Settings, Menu, X } from 'lucide-react';
 import { HeaderSearch } from './HeaderSearch';
+import { SwitchView } from './Sidebar';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useBidsEnabled, useBenderEnabled } from '@/hooks/useCompany';
@@ -176,6 +177,9 @@ export function TopHeader() {
                 </NavLink>
               );
             })}
+            <div className="pt-3">
+              <SwitchView to={role === 'owner' ? 'employee' : 'owner'} />
+            </div>
           </div>
         </nav>
       </>

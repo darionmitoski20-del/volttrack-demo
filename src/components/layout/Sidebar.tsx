@@ -38,7 +38,7 @@ function Item({ item, badge }: { item: NavItem; badge?: number }) {
 }
 
 /** Demo only: the same visitor flips between the owner and the employee side. */
-function SwitchView({ to }: { to: 'owner' | 'employee' }) {
+export function SwitchView({ to }: { to: 'owner' | 'employee' }) {
   const { enterDemo } = useAuth();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
