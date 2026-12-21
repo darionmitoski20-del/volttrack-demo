@@ -39,14 +39,6 @@ const schema = z.object({
 });
 type Values = z.infer<typeof schema>;
 
-const SECTIONS = [
-  { id: 'company', label: 'Company', icon: Building2 },
-  { id: 'hours', label: 'Hours', icon: Clock },
-  { id: 'timesheets', label: 'Timesheets', icon: Send },
-  { id: 'features', label: 'Features', icon: LayoutGrid },
-  { id: 'backups', label: 'Backups', icon: Database },
-] as const;
-
 export function SettingsPage() {
   const company = useCompany();
   const update = useUpdateCompany();
@@ -55,7 +47,6 @@ export function SettingsPage() {
   const [saved, setSaved] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [reminderSent, setReminderSent] = useState(false);
-  const [active, setActive] = useState<string>('company');
 
   const {
     register,
@@ -85,26 +76,6 @@ export function SettingsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [company.data, reset]);
 
-  // Highlight the menu item of the section on screen.
-  useEffect(() => {
-    const els = SECTIONS.map((x) => document.getElementById(`settings-${x.id}`)).filter(Boolean) as HTMLElement[];
-    if (!els.length || typeof IntersectionObserver === 'undefined') return;
-    const obs = new IntersectionObserver(
-      (entries) => {
-        const vis = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        if (vis[0]) setActive(vis[0].target.id.replace('settings-', ''));
-      },
-      { rootMargin: '-20% 0px -60% 0px' },
-    );
-    els.forEach((el) => obs.observe(el));
-    return () => obs.disconnect();
-  }, [company.isLoading]);
-
-  const go = (id: string) => {
-    setActive(id);
-    document.getElementById(`settings-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
-
   const onSubmit = handleSubmit(async (values) => {
     setFormError(null);
     setSaved(false);
@@ -132,13 +103,11 @@ export function SettingsPage() {
   });
 
   const c = company.data;
-  const filled = c ? [c.name, c.email, c.phone, c.address_line, c.city, c.postal_code, c.logo_url].filter((v) => !!v && String(v).trim()).length : 0;
-  const pct = Math.round((filled / 7) * 100);
   const autoDay = watch('auto_submit_day');
   const autoOn = !!autoDay;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 pb-24">
+    <div className="mx-auto max-w-3xl space-y-6 pb-24">
       <PageHeader title="Company settings" subtitle="Your company profile, how hours are recorded and what the app shows." />
 
       {company.isLoading || !c ? (
@@ -148,48 +117,7 @@ export function SettingsPage() {
           </CardBody>
         </Card>
       ) : (
-        <form onSubmit={onSubmit} noValidate className="grid gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
-          {/* ------------------------------------------------ side card */}
-          <aside className="self-start rounded-2xl bg-navy-800 p-4 text-white lg:sticky lg:top-4">
-            <div className="border-b border-navy-600 pb-5 text-center">
-              <LogoUploader
-                variant="avatar"
-                logoUrl={c.logo_url}
-                companyName={c.name}
-                onUploaded={(url) =>
-                  update.mutate({ ...requiredFields(c), logo_url: url }, { onSuccess: () => void refresh() })
-                }
-              />
-              <p className="mt-4 truncate text-base font-semibold">{c.name}</p>
-              <p className="truncate text-sm text-navy-300">{c.city || 'Add your city'}</p>
-              <div className="mt-4 text-left">
-                <div className="mb-1.5 flex justify-between text-xs">
-                  <span className="text-navy-300">Profile</span>
-                  <span className="font-medium text-amber-400">{pct}%</span>
-                </div>
-                <div className="h-1.5 rounded-full bg-navy-600">
-                  <div className="h-1.5 rounded-full bg-amber-500 transition-all" style={{ width: `${pct}%` }} />
-                </div>
-              </div>
-            </div>
-            <nav aria-label="Settings sections" className="-mx-1 mt-3 flex gap-1 overflow-x-auto lg:mx-0 lg:flex-col">
-              {SECTIONS.map(({ id, label, icon: Icon }) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => go(id)}
-                  aria-current={active === id ? 'true' : undefined}
-                  className={`flex shrink-0 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
-                    active === id ? 'bg-amber-500 text-amber-950' : 'text-navy-200 hover:bg-navy-700 hover:text-white'
-                  }`}
-                >
-                  <Icon className="h-4 w-4" />
-                  {label}
-                </button>
-              ))}
-            </nav>
-          </aside>
-
+        <form onSubmit={onSubmit} noValidate className="mx-auto max-w-3xl">
           {/* ------------------------------------------------ sections */}
           <div className="min-w-0 space-y-5">
             {formError && (
@@ -199,6 +127,15 @@ export function SettingsPage() {
             )}
 
             <Section id="company" icon={Building2} title="Company">
+              <div className="mb-5">
+                <LogoUploader
+                  logoUrl={c.logo_url}
+                  companyName={c.name}
+                  onUploaded={(url) =>
+                    update.mutate({ ...requiredFields(c), logo_url: url }, { onSuccess: () => void refresh() })
+                  }
+                />
+              </div>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <FormField label="Company name" htmlFor="name" error={errors.name?.message} required>
                   <Input id="name" invalid={!!errors.name} {...register('name')} />
