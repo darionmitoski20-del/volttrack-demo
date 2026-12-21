@@ -146,7 +146,7 @@ export function EmployeeDesktopHome(props: {
             <h2 className="text-[15px] font-semibold text-ink">Today's assignment</h2>
             <p className="text-xs text-ink-subtle">{props.siteLabel}</p>
           </div>
-          <div className="relative z-0 h-[150px] flex-1 border-y sm:h-[180px] border-navy-100 bg-navy-50">
+          <div className="relative z-0 h-[160px] flex-none border-y border-navy-100 bg-navy-50 sm:h-[180px] xl:min-h-[180px] xl:flex-1">
             {hasMap ? (
               <JobSitesMap sites={[{ id: site.id, name: site.name, lat: Number(site.lat), lng: Number(site.lng), crewNow: 1, note: 'Your job site' }]} linkBase="/me/job-sites" zoom={13} />
             ) : (
