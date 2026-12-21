@@ -4,6 +4,8 @@ import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { errorMessage } from '@/lib/supabase';
 import { useUploadCompanyLogo } from '@/hooks/useCompany';
+import { useUploadAvatar } from '@/hooks/useProfile';
+import { initials } from '@/lib/utils';
 
 const VIEWPORT = 240; // crop preview size, px
 const OUTPUT = 320; // exported logo size, px
@@ -34,12 +36,15 @@ export function LogoUploader({
   companyName,
   onUploaded,
   variant = 'row',
+  kind = 'logo',
 }: {
   logoUrl: string | null;
   companyName: string;
   onUploaded: (url: string) => void;
   /** 'avatar': a big square logo with a small camera button, for the settings side card. */
-  variant?: 'row' | 'avatar';
+  variant?: 'row' | 'avatar' | 'photo';
+  /** 'photo' uploads a person's profile photo instead of the company logo. */
+  kind?: 'logo' | 'photo';
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
@@ -50,7 +55,9 @@ export function LogoUploader({
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [error, setError] = useState<string | null>(null);
 
-  const upload = useUploadCompanyLogo();
+  const logoUpload = useUploadCompanyLogo();
+  const photoUpload = useUploadAvatar();
+  const upload = kind === 'photo' ? photoUpload : logoUpload;
 
   function handleFile(file: File) {
     setError(null);
@@ -83,7 +90,7 @@ export function LogoUploader({
       onUploaded(url);
       setImageSrc(null);
     } catch (err) {
-      setError(errorMessage(err, 'Could not upload logo.'));
+      setError(errorMessage(err, kind === 'photo' ? 'Could not upload photo.' : 'Could not upload logo.'));
     }
   }
 
@@ -103,7 +110,34 @@ export function LogoUploader({
 
   return (
     <>
-      {variant === 'avatar' ? (
+      {variant === 'photo' ? (
+        <div className="flex flex-col items-center gap-3 sm:flex-row sm:gap-5">
+          <div className="relative h-24 w-24 shrink-0">
+            <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full bg-navy-100 text-2xl font-semibold text-navy-600 ring-4 ring-white shadow-card">
+              {logoUrl ? (
+                <img src={logoUrl} alt={`${companyName} photo`} className="h-full w-full object-cover" />
+              ) : (
+                initials(companyName)
+              )}
+            </div>
+            <button
+              type="button"
+              aria-label={logoUrl ? 'Change photo' : 'Add photo'}
+              onClick={() => inputRef.current?.click()}
+              className="absolute bottom-0 right-0 grid h-9 w-9 place-items-center rounded-full bg-amber-500 text-amber-950 ring-4 ring-white transition-colors hover:bg-amber-400"
+            >
+              <Camera className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="text-center sm:text-left">
+            <Button type="button" variant="secondary" size="sm" icon={<Camera className="h-4 w-4" />} onClick={() => inputRef.current?.click()}>
+              {logoUrl ? 'Change photo' : 'Add photo'}
+            </Button>
+            <p className="mt-1 text-xs text-ink-subtle">JPG or PNG. Your team sees it in chat, schedules and timesheets.</p>
+          </div>
+          {fileInput}
+        </div>
+      ) : variant === 'avatar' ? (
         <div className="relative mx-auto h-20 w-20">
           <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-2xl bg-navy-950">
             {logoUrl ? (
@@ -148,7 +182,7 @@ export function LogoUploader({
       </div>
       )}
 
-      <Modal open={!!imageSrc} onClose={() => setImageSrc(null)} title="Adjust logo" className="max-w-sm">
+      <Modal open={!!imageSrc} onClose={() => setImageSrc(null)} title={kind === 'photo' ? 'Adjust photo' : 'Adjust logo'} className="max-w-sm">
         <div className="space-y-4">
           {error && (
             <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">
@@ -193,7 +227,7 @@ export function LogoUploader({
               Cancel
             </Button>
             <Button variant="primary" onClick={handleSave} loading={upload.isPending}>
-              Save logo
+              {kind === 'photo' ? 'Save photo' : 'Save logo'}
             </Button>
           </div>
         </div>

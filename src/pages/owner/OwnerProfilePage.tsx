@@ -4,6 +4,7 @@ import { errorMessage } from '@/lib/supabase';
 import { useAuth } from '@/features/auth/AuthProvider';
 import type { Profile } from '@/lib/database.types';
 import { useUpdateProfile } from '@/hooks/useProfile';
+import { LogoUploader } from '@/components/settings/LogoUploader';
 import { PageHeader } from '@/components/ui/widgets';
 import { Card, CardBody } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -53,6 +54,23 @@ export function OwnerProfilePage() {
 
       <Card>
         <CardBody className="space-y-4">
+          <div className="border-b border-navy-100 pb-5">
+            <LogoUploader
+              variant="photo"
+              kind="photo"
+              logoUrl={typedProfile?.avatar_url ?? null}
+              companyName={typedProfile?.full_name || 'Me'}
+              onUploaded={async (url) => {
+                setFormError(null);
+                try {
+                  await update.mutateAsync({ full_name: typedProfile?.full_name || fullName.trim() || 'Me', phone: typedProfile?.phone ?? null, avatar_url: url });
+                  await refresh();
+                } catch (err) {
+                  setFormError(errorMessage(err, 'Could not save photo.'));
+                }
+              }}
+            />
+          </div>
           {formError && (
             <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">
               {formError}

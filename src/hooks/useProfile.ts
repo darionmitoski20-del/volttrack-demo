@@ -26,3 +26,17 @@ export function useUpdateProfile() {
     },
   });
 }
+
+/** Uploads a square profile photo to the user's own folder and returns its public URL. */
+export function useUploadAvatar() {
+  return useMutation({
+    mutationFn: async (file: Blob): Promise<string> => {
+      const { data: u } = await supabase.auth.getUser();
+      if (!u.user) throw new Error('Not signed in');
+      const path = `${u.user.id}/avatar-${Date.now()}.png`;
+      const { error } = await supabase.storage.from('avatars').upload(path, file, { contentType: 'image/png', upsert: true });
+      if (error) throw error;
+      return supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl;
+    },
+  });
+}
