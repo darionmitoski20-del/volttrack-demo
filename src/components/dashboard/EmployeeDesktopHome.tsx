@@ -60,7 +60,7 @@ function ShiftCard({ timezone, todayMinutes, defaultSiteId, mode, onAddHours, on
           <span className={`h-1.5 w-1.5 rounded-full ${dot}`} />{status}
         </span>
       </div>
-      <p className="relative mt-4 text-[52px] font-bold leading-none tracking-tight tabular-nums">{hms(seconds)}</p>
+      <p className="relative mt-4 text-[44px] font-bold leading-none sm:text-[52px] tracking-tight tabular-nums">{hms(seconds)}</p>
       <p className="relative mt-2 text-xs text-navy-300">
         {active ? `${active.job_site?.name ?? 'Job site'} · since ${formatTime(active.clock_in, timezone)}` : 'Recorded today'}
       </p>
@@ -109,7 +109,7 @@ function ShiftCard({ timezone, todayMinutes, defaultSiteId, mode, onAddHours, on
 
 function ToolTile({ to, icon: Icon, tint, label }: { to: string; icon: LucideIcon; tint: string; label: string }) {
   return (
-    <Link to={to} className="flex h-14 items-center justify-center gap-2.5 rounded-2xl border border-navy-100 bg-white text-[13px] font-semibold text-ink shadow-card transition-shadow hover:shadow-card-hover">
+    <Link to={to} className="flex h-14 items-center justify-start gap-2.5 rounded-2xl px-3.5 xl:justify-center xl:px-0 border border-navy-100 bg-white text-[13px] font-semibold text-ink shadow-card transition-shadow hover:shadow-card-hover">
       <span className={`grid h-8 w-8 place-items-center rounded-lg ${tint}`}><Icon className="h-4 w-4" /></span>{label}
     </Link>
   );
@@ -126,18 +126,18 @@ export function EmployeeDesktopHome(props: {
   const todayKey = new Date().toLocaleDateString('en-CA', { timeZone: timezone });
 
   return (
-    <div className="space-y-5">
-      <div className="flex items-end justify-between gap-3">
+    <div className="space-y-4 sm:space-y-5">
+      <div className="flex items-start justify-between gap-3 sm:items-end">
         <div>
-          <h1 className="text-[26px] font-bold tracking-tight text-ink">Hi, {props.firstName}</h1>
-          <p className="text-sm text-ink-muted">{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: timezone })}</p>
+          <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-[26px]">Hi, {props.firstName}</h1>
+          <p className="text-xs text-ink-muted sm:text-sm">{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: timezone })}</p>
         </div>
         <Link to="/me/schedule" className="flex h-9 items-center gap-2 rounded-lg border border-navy-100 bg-white px-3 text-sm font-semibold text-ink hover:bg-navy-50">
           <CalendarClock className="h-4 w-4" /> My schedule
         </Link>
       </div>
 
-      <div className="grid gap-5 xl:grid-cols-2">
+      <div className="grid gap-4 sm:gap-5 xl:grid-cols-2">
         <ShiftCard timezone={timezone} todayMinutes={props.todayMinutes} defaultSiteId={site?.id ?? null} mode={props.mode}
           onAddHours={props.onAddHours} onCorrection={props.onCorrection} pendingRequests={props.pendingRequests} />
 
@@ -146,7 +146,7 @@ export function EmployeeDesktopHome(props: {
             <h2 className="text-[15px] font-semibold text-ink">Today's assignment</h2>
             <p className="text-xs text-ink-subtle">{props.siteLabel}</p>
           </div>
-          <div className="relative z-0 h-[180px] flex-1 border-y border-navy-100 bg-navy-50">
+          <div className="relative z-0 h-[150px] flex-1 border-y sm:h-[180px] border-navy-100 bg-navy-50">
             {hasMap ? (
               <JobSitesMap sites={[{ id: site.id, name: site.name, lat: Number(site.lat), lng: Number(site.lng), crewNow: 1, note: 'Your job site' }]} linkBase="/me/job-sites" zoom={13} />
             ) : (
@@ -167,7 +167,7 @@ export function EmployeeDesktopHome(props: {
         </section>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <ToolTile to="/me/time-entries" icon={Clock} tint="bg-blue-50 text-blue-600" label="My hours" />
         <ToolTile to="/me/materials" icon={Package} tint="bg-amber-50 text-amber-600" label="Materials" />
         {props.benderEnabled ? <ToolTile to="/me/bender" icon={Ruler} tint="bg-emerald-50 text-emerald-600" label="Pipe Bender" />

@@ -30,7 +30,7 @@ function Sparkline({ values, color }: { values: number[]; color: string }) {
   const line = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
   const id = `g${color.replace('#', '')}`;
   return (
-    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden className="shrink-0">
+    <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden className="h-[30px] w-16 shrink-0 sm:w-[84px]">
       <defs>
         <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
           <stop offset="0" stopColor={color} stopOpacity="0.22" />
@@ -47,19 +47,19 @@ function Kpi({ icon: Icon, tint, label, value, unit, spark, color, foot, to }: {
   icon: LucideIcon; tint: string; label: string; value: string; unit?: string; spark: number[]; color: string; foot: React.ReactNode; to: string;
 }) {
   return (
-    <Link to={to} className="group rounded-2xl border border-navy-100 bg-white p-4 shadow-card transition-shadow hover:shadow-card-hover">
+    <Link to={to} className="group min-w-0 rounded-2xl border border-navy-100 bg-white p-3.5 shadow-card sm:p-4 transition-shadow hover:shadow-card-hover">
       <div className="flex items-center gap-2">
         <span className={`grid h-7 w-7 place-items-center rounded-lg ${tint}`}><Icon className="h-4 w-4" /></span>
-        <span className="text-[13px] font-medium text-ink-muted">{label}</span>
+        <span className="truncate text-xs font-medium text-ink-muted sm:text-[13px]">{label}</span>
       </div>
       <div className="mt-3 flex items-end justify-between gap-2">
-        <p className="text-[26px] font-bold leading-none tracking-tight text-ink tabular-nums">
+        <p className="min-w-0 truncate text-xl font-bold leading-none tracking-tight text-ink tabular-nums sm:text-[26px]">
           {value}
-          {unit && <span className="ml-1 text-lg font-medium text-ink-subtle">{unit}</span>}
+          {unit && <span className="ml-1 text-sm font-medium text-ink-subtle sm:text-lg">{unit}</span>}
         </p>
         <Sparkline values={spark} color={color} />
       </div>
-      <div className="mt-2.5 text-xs text-ink-muted">{foot}</div>
+      <div className="mt-2.5 truncate text-[11px] text-ink-muted sm:text-xs">{foot}</div>
     </Link>
   );
 }
@@ -181,23 +181,23 @@ export function DesktopDashboard(props: {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-[26px] font-bold tracking-tight text-ink">Dashboard</h1>
-          <p className="text-sm text-ink-muted">{now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: timezone })}</p>
+      <div className="flex items-start justify-between gap-3 sm:items-end">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-[26px]">Dashboard</h1>
+          <p className="text-xs text-ink-muted sm:text-sm">{now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: timezone })}</p>
         </div>
         <div className="flex items-center gap-2">
           <span className="flex h-9 items-center gap-2 rounded-lg border border-navy-100 bg-white px-3 text-sm font-medium text-ink">
-            <CalendarDays className="h-4 w-4 text-ink-subtle" /> This week
+            <CalendarDays className="hidden h-4 w-4 text-ink-subtle sm:block" /> This week
           </span>
           <div className="relative">
             <button
               type="button"
               onClick={() => setAddOpen((v) => !v)}
               aria-expanded={addOpen}
-              className="flex h-9 items-center gap-1.5 rounded-lg bg-volt-500 px-3.5 text-sm font-semibold text-navy-900 hover:bg-volt-400"
+              aria-label="Quick add" className="flex h-9 items-center gap-1.5 rounded-lg bg-volt-500 px-2.5 text-sm sm:px-3.5 font-semibold text-navy-900 hover:bg-volt-400"
             >
-              <Plus className="h-4 w-4" /> Quick add <ChevronDown className="h-4 w-4" />
+              <Plus className="h-4 w-4" strokeWidth={2.5} /><span className="hidden sm:inline">Quick add</span><ChevronDown className="hidden h-4 w-4 sm:block" />
             </button>
             {addOpen && (
               <>
@@ -219,7 +219,7 @@ export function DesktopDashboard(props: {
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <Kpi icon={Users} tint="bg-emerald-50 text-emerald-600" label="On the clock" value={String(onClock)} unit={`/ ${crewTotal}`}
           spark={upTo(d?.dayMinutes ?? [])} color="#10b981" to="/app/live-hours"
           foot={<span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />{working} working · {onBreak} on break</span>} />
@@ -254,7 +254,7 @@ export function DesktopDashboard(props: {
             </div>
           </div>
           {shownView === 'map' ? (
-            <div className="relative z-0 h-[300px] border-t border-navy-100">
+            <div className="relative z-0 h-[240px] border-t border-navy-100 sm:h-[300px]">
               <JobSitesMap sites={mapSites} />
             </div>
           ) : (
@@ -344,7 +344,30 @@ export function DesktopDashboard(props: {
         {rows.length === 0 ? (
           <p className="border-t border-navy-50 px-4 py-8 text-center text-sm text-ink-muted">No crew yet. Invite someone from Crew.</p>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <ul className="sm:hidden">
+            {rows.slice(0, 8).map((r) => {
+              const st = STATUS[r.status];
+              return (
+                <li key={r.id} className="border-t border-navy-50">
+                  <Link to={`/app/employees/${r.id}`} className="flex items-center gap-3 px-4 py-3">
+                    <Avatar name={r.name} url={r.avatar} id={r.id} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-semibold text-ink">{r.name}</span>
+                      <span className="block truncate text-xs text-ink-muted">{r.site}{r.clockIn !== '—' ? ` · in ${r.clockIn}` : ''}</span>
+                    </span>
+                    <span className="shrink-0 text-right">
+                      <span className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium ${st.cls}`}>
+                        <span className={`h-1.5 w-1.5 rounded-full ${st.dot}`} />{st.label}
+                      </span>
+                      <span className="mt-1 block text-sm font-semibold tabular-nums text-ink">{r.minutes > 0 ? hm(r.minutes) : '—'}</span>
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="hidden overflow-x-auto sm:block">
             <table className="w-full min-w-[640px] text-sm">
               <thead>
                 <tr className="border-y border-navy-50 bg-navy-50/40 text-left text-xs text-ink-muted">
@@ -387,6 +410,7 @@ export function DesktopDashboard(props: {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </section>
     </div>

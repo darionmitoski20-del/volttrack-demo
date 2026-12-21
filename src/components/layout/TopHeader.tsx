@@ -41,19 +41,19 @@ export function TopHeader() {
         <div className="flex items-center gap-2">
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="hidden"
+            className="-ml-1 grid h-9 w-9 place-items-center rounded-lg text-ink hover:bg-navy-50 lg:hidden"
             aria-label="Menu"
           >
-            {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+            {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
           <span className="lg:hidden">
-            <Logo compact />
+            <Logo />
           </span>
           {role === 'owner' ? (
             <button
               type="button"
               onClick={() => navigate('/app/settings')}
-              className="hidden items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-navy-50 sm:flex"
+              className="hidden items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-navy-50 lg:flex"
               title="Company settings"
             >
               {membership?.company.logo_url ? (
@@ -67,9 +67,9 @@ export function TopHeader() {
           ) : (
             <>
               {membership?.company.logo_url && (
-                <img src={membership.company.logo_url} alt="" className="hidden h-8 w-8 shrink-0 rounded-lg object-cover sm:block" />
+                <img src={membership.company.logo_url} alt="" className="hidden h-8 w-8 shrink-0 rounded-lg object-cover lg:block" />
               )}
-              <div className="min-w-0">
+              <div className="hidden min-w-0 lg:block">
                 <p className="truncate text-sm font-semibold text-ink">{membership?.company.name ?? 'VoltTracking'}</p>
                 <p className="text-xs capitalize text-ink-subtle">{role} workspace</p>
               </div>
@@ -80,7 +80,7 @@ export function TopHeader() {
       <div className="flex items-center gap-2">
         <HeaderSearch />
         <NotificationsBell />
-        <span className="mx-1 hidden h-6 w-px bg-navy-100 sm:block" />
+        <span className="mx-1 hidden h-6 w-px bg-navy-100 lg:block" />
         <div className="relative">
           <button
             onClick={() => setMenuOpen((v) => !v)}
@@ -89,7 +89,7 @@ export function TopHeader() {
             className="flex items-center gap-2 rounded-xl py-1 pl-1 pr-2 hover:bg-navy-100"
           >
             <Avatar name={name} url={profile?.avatar_url} id={profile?.id} size="sm" />
-            <span className="hidden min-w-0 text-left sm:block">
+            <span className="hidden min-w-0 text-left lg:block">
               <span className="block max-w-36 truncate text-sm font-semibold leading-tight text-ink">{name}</span>
               <span className="block text-[11px] capitalize leading-tight text-ink-subtle">{role}</span>
             </span>
