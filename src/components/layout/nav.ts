@@ -29,7 +29,7 @@ export interface NavItem {
   icon: LucideIcon;
   end?: boolean;
   /** Owner side menu heading this item sits under; 'bottom' items sit at the foot of the menu. */
-  group?: 'Workspace' | 'Operations' | 'Insights' | 'bottom';
+  group?: 'Workspace' | 'Operations' | 'Insights' | 'Field tools' | 'Account' | 'bottom';
 }
 
 const OWNER_NAV: NavItem[] = [
@@ -52,21 +52,21 @@ const OWNER_NAV: NavItem[] = [
 ];
 
 const EMPLOYEE_NAV: NavItem[] = [
-  { to: '/me', label: 'Home', icon: LayoutDashboard, end: true },      // [0]
-  { to: '/me/time-entries', label: 'My Hours', icon: Clock },              // [1]
-  { to: '/me/timesheets', label: 'Timesheets', icon: CalendarCheck },  // [2]
-  { to: '/me/calendar', label: 'Calendar', icon: CalendarDays },       // [3]
-  { to: '/me/job-sites', label: 'Job Sites', icon: MapPin },           // [4]
-  { to: '/me/chat', label: 'Chat', icon: MessageSquare },              // [5]
-  { to: '/me/materials', label: 'Materials', icon: Package },          // [6]
-  { to: '/me/stats', label: 'Stats', icon: BarChart2 },                // [7]
-  { to: '/me/profile', label: 'Profile', icon: User },                 // [8]
-  { to: '/me/inspections', label: 'Inspections', icon: ClipboardCheck }, // [9]
-  { to: '/me/bender', label: 'Pipe Bender', icon: Ruler },             // [10]
-  { to: '/me/vehicle', label: 'My Van', icon: Truck },                 // [11]
-  { to: '/me/ask', label: 'Ask Volt', icon: Sparkles },                // [12]
-  { to: '/me/garage', label: 'Garage', icon: Warehouse },              // [13]
-  { to: '/me/schedule', label: 'Schedule', icon: CalendarClock },       // [14]
+  { to: '/me', label: 'Home', icon: LayoutDashboard, end: true, group: 'Workspace' },      // [0]
+  { to: '/me/time-entries', label: 'My hours', icon: Clock, group: 'Workspace' },              // [1]
+  { to: '/me/timesheets', label: 'Timesheets', icon: CalendarCheck, group: 'Workspace' },  // [2]
+  { to: '/me/calendar', label: 'Calendar', icon: CalendarDays, group: 'Workspace' },       // [3]
+  { to: '/me/job-sites', label: 'Job sites', icon: MapPin, group: 'Workspace' },           // [4]
+  { to: '/me/chat', label: 'Chat', icon: MessageSquare, group: 'Workspace' },              // [5]
+  { to: '/me/materials', label: 'Materials', icon: Package, group: 'Field tools' },          // [6]
+  { to: '/me/stats', label: 'Stats', icon: BarChart2, group: 'Account' },                // [7]
+  { to: '/me/profile', label: 'Profile', icon: User, group: 'Account' },                 // [8]
+  { to: '/me/inspections', label: 'Inspections', icon: ClipboardCheck, group: 'Field tools' }, // [9]
+  { to: '/me/bender', label: 'Pipe Bender', icon: Ruler, group: 'Field tools' },             // [10]
+  { to: '/me/vehicle', label: 'My van', icon: Truck, group: 'Field tools' },                 // [11]
+  { to: '/me/ask', label: 'Ask Volt', icon: Sparkles, group: 'Field tools' },                // [12]
+  { to: '/me/garage', label: 'Garage', icon: Warehouse, group: 'Field tools' },              // [13]
+  { to: '/me/schedule', label: 'Schedule', icon: CalendarClock, group: 'Workspace' },       // [14]
 ];
 
 export interface NavOptions {

@@ -9,7 +9,10 @@ import { navFor, type NavItem } from './nav';
 import { Logo } from './Logo';
 import { ChatBadge } from '@/components/chat/ChatBadge';
 
-const GROUPS = ['Workspace', 'Operations', 'Insights'] as const;
+const OWNER_GROUPS = ['Workspace', 'Operations', 'Insights'] as const;
+const EMPLOYEE_GROUPS = ['Workspace', 'Field tools', 'Account'] as const;
+// Employee menu order inside Workspace, as on the design.
+const EMP_ORDER = ['/me', '/me/time-entries', '/me/timesheets', '/me/schedule', '/me/calendar', '/me/job-sites', '/me/chat', '/me/materials', '/me/inspections', '/me/garage', '/me/vehicle', '/me/bender', '/me/ask', '/me/profile', '/me/stats'];
 
 function Item({ item, badge }: { item: NavItem; badge?: number }) {
   const Icon = item.icon;
@@ -73,45 +76,31 @@ export function Sidebar() {
       <div className="flex h-16 items-center px-5">
         <Logo />
       </div>
-      {isOwner ? (
-        <>
-          <nav className="flex-1 overflow-y-auto px-3 pb-4" aria-label="Primary">
-            {GROUPS.map((g) => {
-              const list = items.filter((i) => i.group === g);
-              if (!list.length) return null;
-              return (
-                <div key={g} className="mt-4 first:mt-2">
-                  <p className="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-navy-400">{g}</p>
-                  <div className="space-y-0.5">
-                    {list.map((item) => (
-                      <Item key={item.to} item={item} badge={item.to === '/app/timesheets' ? pending : undefined} />
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </nav>
-          <div className="space-y-0.5 border-t border-navy-700 px-3 pb-3 pt-3">
-            {items.filter((i) => i.group === 'bottom').map((item) => (
-              <Item key={item.to} item={item} />
-            ))}
-            <div className="pt-2">
-              <SwitchView to="employee" />
+      <nav className="flex-1 overflow-y-auto px-3 pb-4" aria-label="Primary">
+        {(isOwner ? OWNER_GROUPS : EMPLOYEE_GROUPS).map((g) => {
+          let list = items.filter((i) => i.group === g);
+          if (!isOwner) list = [...list].sort((x, y) => EMP_ORDER.indexOf(x.to) - EMP_ORDER.indexOf(y.to));
+          if (!list.length) return null;
+          return (
+            <div key={g} className="mt-4 first:mt-2">
+              <p className="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-navy-400">{g}</p>
+              <div className="space-y-0.5">
+                {list.map((item) => (
+                  <Item key={item.to} item={item} badge={item.to === '/app/timesheets' ? pending : undefined} />
+                ))}
+              </div>
             </div>
-          </div>
-        </>
-      ) : (
-        <>
-          <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-3" aria-label="Primary">
-            {items.map((item) => (
-              <Item key={item.to} item={item} />
-            ))}
-          </nav>
-          <div className="border-t border-navy-700 p-3">
-            <SwitchView to="owner" />
-          </div>
-        </>
-      )}
+          );
+        })}
+      </nav>
+      <div className="space-y-0.5 border-t border-navy-700 px-3 pb-3 pt-3">
+        {items.filter((i) => i.group === 'bottom').map((item) => (
+          <Item key={item.to} item={item} />
+        ))}
+        <div className={isOwner ? 'pt-2' : ''}>
+          <SwitchView to={isOwner ? 'employee' : 'owner'} />
+        </div>
+      </div>
     </aside>
   );
 }

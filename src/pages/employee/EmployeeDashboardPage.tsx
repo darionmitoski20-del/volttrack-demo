@@ -16,6 +16,7 @@ import { Card, CardBody, CardHeader, CardTitle } from '@/components/ui/Card';
 import { EmptyState, SkeletonRows } from '@/components/ui/states';
 import { useState } from 'react';
 import { ClockCard } from './ClockCard';
+import { EmployeeDesktopHome } from '@/components/dashboard/EmployeeDesktopHome';
 import { useTimeMode } from '@/hooks/useCompany';
 import { CorrectionRequestModal } from '@/components/forms/CorrectionRequestModal';
 import { useCorrections } from '@/hooks/useCorrections';
@@ -101,7 +102,24 @@ export function EmployeeDashboardPage() {
   const vanFlag = myVan ? vehicleFlags(myVan, vehicleServices.data ?? [])[0] : undefined;
 
   return (
-    <div className="space-y-4">
+    <>
+    <div className="hidden lg:block">
+      <EmployeeDesktopHome
+        firstName={firstName}
+        timezone={timezone}
+        todayMinutes={s?.todayMinutes ?? 0}
+        mode={timeMode}
+        site={site as Parameters<typeof EmployeeDesktopHome>[0]['site']}
+        siteLabel={siteLabel}
+        benderEnabled={benderEnabled}
+        recent={recent.data ?? []}
+        onAddHours={() => setShowAddHours(true)}
+        onCorrection={() => setShowCorrection(true)}
+        onEdit={setEditing}
+        pendingRequests={(myRequests.data ?? []).filter((r) => r.status === 'pending').length}
+      />
+    </div>
+    <div className="space-y-4 lg:hidden">
       {/* Greeting */}
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
@@ -238,9 +256,10 @@ export function EmployeeDashboardPage() {
         </CardBody>
       </Card>
 
+    </div>
       <CorrectionRequestModal open={showCorrection} onClose={() => setShowCorrection(false)} />
       <AddHoursModal open={showAddHours} onClose={() => setShowAddHours(false)} />
       <EditMyEntryModal entry={editing} onClose={() => setEditing(null)} />
-    </div>
+    </>
   );
 }

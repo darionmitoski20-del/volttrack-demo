@@ -22,7 +22,7 @@ const pin = (active: boolean) =>
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 /** Live map of job sites. Yellow pin = crew on site now. Click a pin for the name, click the name to open the site. */
-export function JobSitesMap({ sites }: { sites: MapSite[] }) {
+export function JobSitesMap({ sites, linkBase = '/app/job-sites', zoom = 14 }: { sites: MapSite[]; linkBase?: string; zoom?: number }) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const layer = useRef<L.LayerGroup | null>(null);
@@ -61,13 +61,14 @@ export function JobSitesMap({ sites }: { sites: MapSite[] }) {
       );
       mk.on('popupopen', (e) => {
         const b = (e.popup.getElement() as HTMLElement | undefined)?.querySelector('button[data-site]');
-        b?.addEventListener('click', () => navigate(`/app/job-sites/${s.id}`));
+        b?.addEventListener('click', () => navigate(linkBase === '/app/job-sites' ? `${linkBase}/${s.id}` : linkBase));
       });
       if (s.crewNow > most) { most = s.crewNow; busiest = mk; }
     }
-    m.fitBounds(L.latLngBounds(sites.map((s) => [s.lat, s.lng] as [number, number])).pad(0.25), { maxZoom: 14 });
+    if (sites.length === 1) m.setView([sites[0]!.lat, sites[0]!.lng], zoom);
+    else m.fitBounds(L.latLngBounds(sites.map((s) => [s.lat, s.lng] as [number, number])).pad(0.25), { maxZoom: zoom });
     if (busiest && most > 0) setTimeout(() => busiest?.openPopup(), 300);
-  }, [sites, navigate]);
+  }, [sites, navigate, linkBase, zoom]);
 
   return <div ref={el} className="h-full w-full" />;
 }
