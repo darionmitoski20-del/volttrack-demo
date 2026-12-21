@@ -24,7 +24,7 @@ const money = (n: number) => `$${n.toLocaleString('en-US', { maximumFractionDigi
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 interface Todo { key: string; tag: string; tone: 'red' | 'amber' | 'blue'; title: string; sub: string; to: string }
-interface Upcoming { key: string; when: string; sort: string; title: string; to: string; tone: 'blue' | 'amber' | 'red' }
+interface Upcoming { key: string; day: string; when: string; sort: string; title: string; to: string; tone: 'blue' | 'amber' | 'red' }
 
 const TONE: Record<string, string> = {
   red: 'bg-red-100 text-red-700',
@@ -114,7 +114,7 @@ export function OwnerDashboardPage() {
     const list: Upcoming[] = [];
     for (const i of inspections.data ?? []) {
       if (i.inspection_date < today || i.inspection_date > in14 || ['passed', 'failed', 'cancelled'].includes(i.status)) continue;
-      list.push({ key: `i${i.id}`, sort: `${i.inspection_date} ${i.inspection_time ?? ''}`, tone: 'blue', to: '/app/inspections',
+      list.push({ key: `i${i.id}`, day: i.inspection_date, sort: `${i.inspection_date} ${i.inspection_time ?? ''}`, tone: 'blue', to: '/app/inspections',
         when: new Date(`${i.inspection_date}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) + (i.inspection_time ? ` · ${i.inspection_time.slice(0, 5)}` : ''),
         title: `${i.type} inspection · ${siteName(i.job_site_id)}` });
     }
@@ -123,7 +123,7 @@ export function OwnerDashboardPage() {
         if (!at) continue;
         const day = localDateKey(at, timezone);
         if (day < today || day > in14) continue;
-        list.push({ key: `b${b.id}${label}`, sort: at, tone: label === 'Bid due' ? 'amber' : 'blue', to: `/app/bids/${b.id}`,
+        list.push({ key: `b${b.id}${label}`, day, sort: at, tone: label === 'Bid due' ? 'amber' : 'blue', to: `/app/bids/${b.id}`,
           when: new Date(at).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: timezone }),
           title: `${label} · ${b.site.name}` });
       }
@@ -133,7 +133,7 @@ export function OwnerDashboardPage() {
 
   const todos: Todo[] = [];
   if (pendingReviews > 0) todos.push({ key: 'ts', tag: 'TS', tone: 'amber', title: `Approve ${pendingReviews} timesheet${pendingReviews === 1 ? '' : 's'}`, sub: 'Waiting for your review', to: '/app/timesheets' });
-  if (missing.length > 0) todos.push({ key: 'mc', tag: '!', tone: 'red', title: `${missing.length} missed clock-out${missing.length === 1 ? '' : 's'}`, sub: missing.map((m) => m.entry.profile?.full_name).filter(Boolean).slice(0, 2).join(', '), to: '/app/timesheets?view=shifts' });
+  if (missing.length > 0) todos.push({ key: 'mc', tag: '!', tone: 'red', title: `${missing.length} missed clock-out${missing.length === 1 ? '' : 's'}`, sub: missing.map((m) => m.entry.profile?.full_name).filter(Boolean).slice(0, 2).join(', '), to: '/app/timesheets?view=shifts&focus=missed' });
   if (overtimeCount > 0) todos.push({ key: 'ot', tag: 'OT', tone: 'amber', title: `${overtimeCount} over ${Math.round(otThresholdMin / 60)}h this week`, sub: 'Overtime', to: '/app/live-hours' });
   if ((d?.punchOpen ?? 0) > 0) {
     const worst = Object.entries(d!.sites).filter(([, s]) => s.punchOpen > 0).sort((a, b) => b[1].punchOpen - a[1].punchOpen)[0];
@@ -207,7 +207,7 @@ export function OwnerDashboardPage() {
             <Link key={t.key} to={t.to} className="flex items-center gap-3 border-t border-navy-50 py-3 active:bg-navy-50/50">
               <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${DOT[t.tone]}`} />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[15px] font-semibold text-ink">{t.title}</span>
+                <span className="line-clamp-2 break-words text-[15px] font-semibold text-ink">{t.title}</span>
                 {t.sub && <span className="block truncate text-[13px] text-ink-muted">{t.sub}</span>}
               </span>
               <ChevronRight className="h-4 w-4 shrink-0 text-ink-subtle" />
@@ -300,7 +300,7 @@ export function OwnerDashboardPage() {
                   <Link to={t.to} className="flex items-center gap-3 border-t border-navy-50 px-1 py-3 hover:bg-navy-50/50">
                     <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold ${TONE[t.tone]}`}>{t.tag}</span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-semibold text-ink">{t.title}</span>
+                      <span className="line-clamp-2 break-words text-sm font-semibold text-ink">{t.title}</span>
                       {t.sub && <span className="block truncate text-xs text-ink-muted">{t.sub}</span>}
                     </span>
                     <ChevronRight className="h-4 w-4 shrink-0 text-ink-subtle" />
@@ -393,15 +393,34 @@ export function OwnerDashboardPage() {
           <div className="mt-3">
             {upcoming.length === 0 ? (
               <p className="border-t border-navy-50 py-3 text-sm text-ink-muted">Nothing scheduled in the next 30 days.</p>
-            ) : upcoming.map((u) => (
-              <Link key={u.key} to={u.to} className="flex gap-2.5 border-t border-navy-50 py-2.5 hover:bg-navy-50/50">
-                <span className={`w-1 shrink-0 rounded-full ${BAR[u.tone]}`} />
-                <span className="min-w-0">
-                  <span className="block text-xs font-semibold text-ink-muted">{u.when}</span>
-                  <span className="block truncate text-sm font-semibold text-ink">{u.title}</span>
-                </span>
-              </Link>
-            ))}
+            ) : (() => {
+              // Only this week's dates sit under "This week"; later ones get their own "Upcoming" list.
+              const weekEnd = weekRange(today).weekEnd;
+              const thisWeek = upcoming.filter((u) => u.day <= weekEnd);
+              const later = upcoming.filter((u) => u.day > weekEnd);
+              const row = (u: Upcoming) => (
+                <Link key={u.key} to={u.to} className="flex gap-2.5 border-t border-navy-50 py-2.5 hover:bg-navy-50/50">
+                  <span className={`w-1 shrink-0 rounded-full ${BAR[u.tone]}`} />
+                  <span className="min-w-0">
+                    <span className="block text-xs font-semibold text-ink-muted">{u.when}</span>
+                    <span className="line-clamp-2 break-words text-sm font-semibold text-ink">{u.title}</span>
+                  </span>
+                </Link>
+              );
+              return (
+                <>
+                  {thisWeek.length === 0
+                    ? <p className="border-t border-navy-50 py-3 text-sm text-ink-muted">Nothing scheduled for the rest of this week.</p>
+                    : thisWeek.map(row)}
+                  {later.length > 0 && (
+                    <>
+                      <h3 className="mt-3 text-xs font-semibold uppercase tracking-wide text-ink-muted">Upcoming</h3>
+                      {later.map(row)}
+                    </>
+                  )}
+                </>
+              );
+            })()}
           </div>
 
           <div className="mt-2 rounded-xl bg-navy-50/70 px-3 py-2.5">

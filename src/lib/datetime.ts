@@ -125,11 +125,15 @@ export function inclusiveRangeToUtc(
   return { startUtc: startUtc.toISOString(), endUtcExclusive: endUtcExclusive.toISOString() };
 }
 
-/** Whole minutes between two instants (b - a), rounded. */
+/**
+ * Whole minutes between two instants (b - a), counted on the clock minutes people see.
+ * Seconds are dropped from both ends first, so 15:41:50 → 15:43:10 is 2 minutes — the same
+ * as "15:41 – 15:43" on screen and in the edit form. Every list, total and form agrees.
+ */
 export function minutesBetween(a: Date | string, b: Date | string): number {
   const ta = (typeof a === 'string' ? new Date(a) : a).getTime();
   const tb = (typeof b === 'string' ? new Date(b) : b).getTime();
-  return Math.round((tb - ta) / 60000);
+  return Math.floor(tb / 60000) - Math.floor(ta / 60000);
 }
 
 /** Human duration: 495 -> "8h 15m", 45 -> "45m", 0 -> "0m". */

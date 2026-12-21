@@ -3,7 +3,7 @@ import { HelpCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 /** Small "?" icon that reveals a short explanation on hover/focus. */
-export function InfoTooltip({ text, className }: { text: string; className?: string }) {
+export function InfoTooltip({ text, label, className }: { text: string; label?: string; className?: string }) {
   const [open, setOpen] = useState(false);
   const id = useId();
 
@@ -12,6 +12,7 @@ export function InfoTooltip({ text, className }: { text: string; className?: str
       <button
         type="button"
         aria-describedby={id}
+        aria-label={label ? `Help: ${label}` : 'Help'}
         onMouseEnter={() => setOpen(true)}
         onMouseLeave={() => setOpen(false)}
         onFocus={() => setOpen(true)}

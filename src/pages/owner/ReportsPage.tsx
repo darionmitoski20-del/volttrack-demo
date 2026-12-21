@@ -293,9 +293,12 @@ export function ReportsPage() {
                   </p>
                   {missing > 0 && (
                     <p className="mt-1 text-xs text-navy-400">
-                      {missing} employee{missing === 1 ? '' : 's'} without a rate — not included.
+                      {missing} employee{missing === 1 ? '' : 's'} without an hourly rate: their hours are in the totals, but not in this cost.
                     </p>
                   )}
+                  <p className="mt-1 text-xs text-navy-400">
+                    Overtime is worked out on each person's full week (Mon–Sun) across all job sites{jobSiteId ? ', so this job site carries its share of the overtime pay' : ''}.
+                  </p>
                 </div>
               );
             })()}

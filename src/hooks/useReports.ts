@@ -60,11 +60,14 @@ export function useReports(filters: ReportFilters) {
   return useQuery({
     queryKey: ['reports', companyId, filters, timezone],
     queryFn: async (): Promise<ReportData> => {
-      const { startUtc, endUtcExclusive } = inclusiveRangeToUtc(
-        filters.startKey,
-        filters.endKey,
-        timezone,
-      );
+      // Overtime is a WEEKLY rule per employee across ALL job sites. So we load each
+      // employee's entries for the whole Mon–Sun weeks that touch the range — without the
+      // job-site filter — work out overtime chronologically (hours past 40 in the week are
+      // OT), give each entry its share, and only then keep the entries the filters ask for.
+      // That way "All job sites" and the sum of the single job-site reports always match.
+      const fetchStartKey = weekRange(filters.startKey).weekStart;
+      const fetchEndKey = weekRange(filters.endKey).weekEnd;
+      const { startUtc, endUtcExclusive } = inclusiveRangeToUtc(fetchStartKey, fetchEndKey, timezone);
 
       let q = supabase
         .from('time_entries')
@@ -77,7 +80,6 @@ export function useReports(filters: ReportFilters) {
         .gte('clock_in', startUtc)
         .lt('clock_in', endUtcExclusive);
       if (filters.employeeId) q = q.eq('employee_id', filters.employeeId);
-      if (filters.jobSiteId) q = q.eq('job_site_id', filters.jobSiteId);
 
       const [entriesRes, sitesRes] = await Promise.all([
         q.returns<RawEntry[]>(),
@@ -86,9 +88,30 @@ export function useReports(filters: ReportFilters) {
       if (entriesRes.error) throw entriesRes.error;
       if (sitesRes.error) throw sitesRes.error;
 
+      // 1) Worked minutes per finished entry, then split into regular / OT per employee-week.
+      interface Split { e: RawEntry; dayKey: string; worked: number; brk: number; regular: number; overtime: number }
+      const splits: Split[] = [];
+      const sorted = [...entriesRes.data].sort((a, b) => (a.clock_in < b.clock_in ? -1 : 1));
+      const weekUsed = new Map<string, number>(); // emp|weekStart -> minutes so far
+      for (const e of sorted) {
+        if (!e.clock_out) continue;
+        let brk = 0;
+        for (const b of e.breaks) if (b.ended_at) brk += minutesBetween(b.started_at, b.ended_at);
+        const worked = Math.max(0, minutesBetween(e.clock_in, e.clock_out) - brk);
+        const dayKey = localDateKey(e.clock_in, timezone);
+        const key = `${e.employee_id}|${weekRange(dayKey).weekStart}`;
+        const before = weekUsed.get(key) ?? 0;
+        const regular = Math.max(0, Math.min(worked, WEEKLY_OT_THRESHOLD - before));
+        weekUsed.set(key, before + worked);
+        splits.push({ e, dayKey, worked, brk, regular, overtime: worked - regular });
+      }
+
+      // 2) Keep only what the filters ask for (date range + job site).
+      const inRange = (dayKey: string) => dayKey >= filters.startKey && dayKey <= filters.endKey;
+      const siteOk = (id: string) => !filters.jobSiteId || id === filters.jobSiteId;
+
       const empName = new Map<string, string>();
-      const empWeek = new Map<string, Map<string, number>>(); // emp -> weekStart -> minutes
-      const empBreak = new Map<string, number>();
+      const empAgg = new Map<string, { regular: number; overtime: number; brk: number }>();
       const siteMinutes = new Map<string, number>();
       const siteName = new Map<string, string>();
       const daily = new Map<string, number>();
@@ -96,51 +119,42 @@ export function useReports(filters: ReportFilters) {
       let missingClockOuts = 0;
 
       for (const e of entriesRes.data) {
+        if (e.clock_out) continue;
+        const dayKey = localDateKey(e.clock_in, timezone);
+        if (!inRange(dayKey) || !siteOk(e.job_site_id)) continue;
+        if (e.status === 'incomplete' || e.status === 'active') missingClockOuts += 1;
+      }
+
+      for (const s of splits) {
+        const { e } = s;
+        if (!inRange(s.dayKey) || !siteOk(e.job_site_id)) continue;
         if (e.profile) empName.set(e.employee_id, e.profile.full_name);
         if (e.job_site) siteName.set(e.job_site_id, e.job_site.name);
-        if (!e.clock_out) {
-          if (e.status === 'incomplete' || e.status === 'active') missingClockOuts += 1;
-          continue;
-        }
-        let worked = minutesBetween(e.clock_in, e.clock_out);
-        let brk = 0;
-        for (const b of e.breaks) if (b.ended_at) brk += minutesBetween(b.started_at, b.ended_at);
-        worked = Math.max(0, worked - brk);
-        breakTotal += brk;
-        empBreak.set(e.employee_id, (empBreak.get(e.employee_id) ?? 0) + brk);
-
-        const dayKey = localDateKey(e.clock_in, timezone);
-        daily.set(dayKey, (daily.get(dayKey) ?? 0) + worked);
-        siteMinutes.set(e.job_site_id, (siteMinutes.get(e.job_site_id) ?? 0) + worked);
-
-        const wk = weekRange(dayKey).weekStart;
-        const perWeek = empWeek.get(e.employee_id) ?? new Map<string, number>();
-        perWeek.set(wk, (perWeek.get(wk) ?? 0) + worked);
-        empWeek.set(e.employee_id, perWeek);
+        breakTotal += s.brk;
+        daily.set(s.dayKey, (daily.get(s.dayKey) ?? 0) + s.worked);
+        siteMinutes.set(e.job_site_id, (siteMinutes.get(e.job_site_id) ?? 0) + s.worked);
+        const agg = empAgg.get(e.employee_id) ?? { regular: 0, overtime: 0, brk: 0 };
+        agg.regular += s.regular;
+        agg.overtime += s.overtime;
+        agg.brk += s.brk;
+        empAgg.set(e.employee_id, agg);
       }
 
       let totalMinutes = 0;
       let regularTotal = 0;
       let overtimeTotal = 0;
       const byEmployee: EmployeeReportRow[] = [];
-      for (const [empId, weeks] of empWeek) {
-        let regular = 0;
-        let overtime = 0;
-        for (const minutes of weeks.values()) {
-          const ot = Math.max(0, minutes - WEEKLY_OT_THRESHOLD);
-          overtime += ot;
-          regular += minutes - ot;
-        }
-        const total = regular + overtime;
+      for (const [empId, a] of empAgg) {
+        const total = a.regular + a.overtime;
         totalMinutes += total;
-        regularTotal += regular;
-        overtimeTotal += overtime;
+        regularTotal += a.regular;
+        overtimeTotal += a.overtime;
         byEmployee.push({
           id: empId,
           name: empName.get(empId) ?? 'Unknown',
-          regularMinutes: regular,
-          overtimeMinutes: overtime,
-          breakMinutes: empBreak.get(empId) ?? 0,
+          regularMinutes: a.regular,
+          overtimeMinutes: a.overtime,
+          breakMinutes: a.brk,
           totalMinutes: total,
         });
       }

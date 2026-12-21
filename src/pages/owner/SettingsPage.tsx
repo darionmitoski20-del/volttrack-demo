@@ -185,13 +185,13 @@ export function SettingsPage() {
                 </button>
                 <span className={autoOn ? '' : 'text-ink-subtle'}>Auto-submit every</span>
                 <div className={`flex items-center gap-2 ${autoOn ? '' : 'pointer-events-none opacity-50'}`}>
-                  <Select aria-label="Day of week" className="w-auto" value={autoDay || '5'} onChange={(e) => setValue('auto_submit_day', e.target.value, { shouldDirty: true })}>
+                  <Select aria-label="Day of week" className="w-auto" disabled={!autoOn} value={autoDay || '5'} onChange={(e) => setValue('auto_submit_day', e.target.value, { shouldDirty: true })}>
                     {WEEKDAYS.slice(1).map((day, i) => (
                       <option key={i + 1} value={i + 1}>{day}</option>
                     ))}
                   </Select>
                   <span>at</span>
-                  <Select aria-label="Hour" className="w-auto" {...register('auto_submit_hour')}>
+                  <Select aria-label="Hour" className="w-auto" disabled={!autoOn} {...register('auto_submit_hour')}>
                     {HOURS.map((h) => (
                       <option key={h} value={h}>
                         {h.toString().padStart(2, '0')}:00
@@ -269,7 +269,7 @@ function Section({ id, icon: Icon, title, tip, children }: { id: string; icon: t
         </span>
         <h2 className="flex items-center gap-1.5 text-base font-semibold text-ink">
           {title}
-          {tip && <InfoTooltip text={tip} />}
+          {tip && <InfoTooltip text={tip} label={title} />}
         </h2>
       </div>
       {children}
@@ -309,6 +309,11 @@ function TimeModeChoice() {
           );
         })}
       </div>
+      <p role="status" className="mt-2 text-xs text-ink-muted">
+        {set.isSuccess
+          ? <span className="font-medium text-emerald-700">Saved. Your whole crew now uses {shown === 'clock' ? 'Clock in / Clock out' : "Add today's hours"}.</span>
+          : 'Changes apply right away for your whole crew. No need to press Save.'}
+      </p>
       {set.isError && <p role="alert" className="mt-2 text-xs font-medium text-red-600">{errorMessage(set.error, 'Could not save.')}</p>}
     </>
   );

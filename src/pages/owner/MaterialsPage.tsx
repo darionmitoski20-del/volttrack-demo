@@ -3,6 +3,7 @@ import { Plus, Trash2, Download, Image as ImageIcon, ChevronDown, FileText } fro
 import { formatDate } from '@/lib/datetime';
 import { useCompanyContext } from '@/hooks/useCompanyContext';
 import { useMaterials, useMaterialCostsByJobSite, useDeleteMaterial } from '@/hooks/useMaterials';
+import { useJobSiteOptions } from '@/hooks/useJobSites';
 import { PageHeader, Avatar } from '@/components/ui/widgets';
 import { Card, CardBody } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -20,7 +21,20 @@ export function MaterialsPage() {
   const [lightboxSrc, setLightboxSrc] = useState('');
   const [openSite, setOpenSite] = useState<string | null>(null);
   const materials = useMaterials();
-  const costs = useMaterialCostsByJobSite();
+  const costsRaw = useMaterialCostsByJobSite();
+  // The cost list also contains projects that are still bids. Keep them apart so the count
+  // matches Dashboard / Job Sites ("6 job sites + 3 bids") and let the owner filter.
+  const siteOptions = useJobSiteOptions();
+  const realSiteIds = useMemo(() => new Set((siteOptions.data ?? []).map((s) => s.id)), [siteOptions.data]);
+  const isBid = (id: string) => !!siteOptions.data && !realSiteIds.has(id);
+  const [siteKind, setSiteKind] = useState<'all' | 'sites' | 'bids'>('all');
+  const allCostRows = costsRaw.data ?? [];
+  const siteCount = allCostRows.filter((r) => !isBid(r.job_site_id)).length;
+  const bidCount = allCostRows.length - siteCount;
+  const costs = {
+    ...costsRaw,
+    data: costsRaw.data?.filter((r) => (siteKind === 'all' ? true : siteKind === 'bids' ? isBid(r.job_site_id) : !isBid(r.job_site_id))),
+  };
   const deleteMaterial = useDeleteMaterial();
 
   const handleViewPhoto = (photoUrl: string | null) => {
@@ -42,10 +56,10 @@ export function MaterialsPage() {
 
   const totalCost = useMemo(
     () => {
-      if (!costs.data || !Array.isArray(costs.data)) return 0;
-      return costs.data.reduce((sum, site) => sum + (site.total_cost || 0), 0);
+      if (!costsRaw.data || !Array.isArray(costsRaw.data)) return 0;
+      return costsRaw.data.reduce((sum, site) => sum + (site.total_cost || 0), 0);
     },
-    [costs.data],
+    [costsRaw.data],
   );
 
   return (
@@ -88,17 +102,37 @@ export function MaterialsPage() {
         <Card>
           <CardBody>
             <p className="text-xs uppercase tracking-wide text-ink-subtle">Job Sites</p>
-            <p className="mt-2 text-2xl font-semibold text-ink">{costs.data?.length || 0}</p>
+            <p className="mt-2 text-2xl font-semibold text-ink">
+              {siteCount}
+              {bidCount > 0 && <span className="ml-1.5 text-base font-medium text-ink-muted">+ {bidCount} bid{bidCount === 1 ? '' : 's'}</span>}
+            </p>
           </CardBody>
         </Card>
       </div>
 
       {/* Costs by Job Site */}
-      {costs.data && costs.data.length > 0 && (
+      {allCostRows.length > 0 && (
         <div className="mb-6">
-          <h2 className="mb-3 text-lg font-semibold text-ink">Cost Summary by Job Site</h2>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold text-ink">Cost Summary by Job Site</h2>
+            {bidCount > 0 && (
+              <div className="flex gap-1.5" role="group" aria-label="Show">
+                {([['all', 'All'], ['sites', `Job sites (${siteCount})`], ['bids', `Bids (${bidCount})`]] as const).map(([k, label]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    aria-pressed={siteKind === k}
+                    onClick={() => setSiteKind(k)}
+                    className={'rounded-full px-3 py-1 text-xs font-semibold transition-colors ' + (siteKind === k ? 'bg-navy-900 text-white' : 'bg-white text-ink-muted hover:bg-navy-100')}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
           <div className="space-y-2">
-            {costs.data.map((site) => {
+            {(costs.data ?? []).map((site) => {
               const isOpen = openSite === site.job_site_id;
               return (
                 <Card key={site.job_site_id}>
@@ -109,7 +143,10 @@ export function MaterialsPage() {
                     className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left"
                   >
                     <div>
-                      <p className="font-medium text-ink">{site.job_site_name}</p>
+                      <p className="font-medium text-ink">
+                        {site.job_site_name}
+                        {isBid(site.job_site_id) && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">Bid</span>}
+                      </p>
                       <p className="text-sm text-ink-muted">{site.material_count} materials</p>
                     </div>
                     <span className="flex items-center gap-3">

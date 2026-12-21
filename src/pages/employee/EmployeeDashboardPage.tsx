@@ -21,6 +21,7 @@ import { CorrectionRequestModal } from '@/components/forms/CorrectionRequestModa
 import { useCorrections } from '@/hooks/useCorrections';
 import { AddHoursModal } from '@/components/forms/AddHoursModal';
 import { EditMyEntryModal } from '@/components/forms/EditMyEntryModal';
+import { useSchedule, fmtTime } from '@/hooks/useSchedule';
 
 function Tile({ to, title, sub, warn }: { to: string; title: string; sub: string; warn?: boolean }) {
   return (
@@ -76,11 +77,23 @@ export function EmployeeDashboardPage() {
   const hello = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   const weekPct = Math.min(100, Math.round(((s?.weekMinutes ?? 0) / (40 * 60)) * 100));
 
-  // where you work: the site of your latest shift, else your first active assigned site
+  const todayKey = new Date().toLocaleDateString('en-CA', { timeZone: timezone });
+  // Today's schedule wins. Without one we still show a site, but say WHY it is shown
+  // (last site you worked at / assigned site) and that nothing is scheduled today.
+  const todaySchedule = useSchedule(todayKey, todayKey);
+  const myToday = (todaySchedule.data ?? []).find((d) => d.crew.some((c) => c.user_id === userId));
   const lastSite = recent.data?.[0]?.job_site_id ?? null;
   const activeSites = (sites.data ?? []).filter((x) => x.status === 'active' || x.status === 'planned');
-  const site = activeSites.find((x) => x.id === lastSite) ?? activeSites[0] ?? (sites.data ?? []).find((x) => x.id === lastSite) ?? null;
-  const todayKey = new Date().toLocaleDateString('en-CA', { timeZone: timezone });
+  const fallbackSite = activeSites.find((x) => x.id === lastSite) ?? activeSites[0] ?? (sites.data ?? []).find((x) => x.id === lastSite) ?? null;
+  const scheduledSite = myToday
+    ? (sites.data ?? []).find((x) => x.id === myToday.job_site_id) ?? (myToday.site ? { ...myToday.site, status: 'active' } : null)
+    : null;
+  const site = scheduledSite ?? fallbackSite;
+  const siteLabel = scheduledSite
+    ? `Today's shift · starts ${fmtTime(myToday!.start_time)}`
+    : site && site.id === lastSite
+      ? 'Last site you worked at'
+      : 'Your assigned site';
   const nextInspection = site ? (inspections.data ?? [])
     .filter((i) => i.job_site_id === site.id && i.inspection_date >= todayKey && !['passed', 'failed', 'cancelled'].includes(i.status))
     .sort((a, b) => a.inspection_date.localeCompare(b.inspection_date))[0] : undefined;
@@ -142,7 +155,10 @@ export function EmployeeDashboardPage() {
       {/* Where you work */}
       {site && (
         <section className="space-y-3 rounded-[22px] bg-white p-[18px]">
-          <p className="text-[13px] font-semibold text-ink-muted">You work at</p>
+          {!scheduledSite && !todaySchedule.isLoading && (
+            <p className="rounded-xl bg-navy-50 px-3 py-2 text-sm font-semibold text-ink">No shift scheduled for you today.</p>
+          )}
+          <p className="text-[13px] font-semibold text-ink-muted">{siteLabel}</p>
           <div>
             <p className="text-[19px] font-bold text-ink">{site.name}</p>
             {site.address && <p className="mt-0.5 text-sm text-ink-muted">{site.address}</p>}
@@ -155,8 +171,8 @@ export function EmployeeDashboardPage() {
           </div>
           {nextInspection && (
             <div className="flex justify-between border-t border-navy-50 pt-3 text-sm">
-              <span className="text-ink-muted">{nextInspection.type} inspection</span>
-              <span className="font-semibold text-amber-700">{new Date(`${nextInspection.inspection_date}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
+              <span className="text-ink-muted">Next inspection: {nextInspection.type}</span>
+              <span className="font-semibold text-amber-700">{new Date(`${nextInspection.inspection_date}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</span>
             </div>
           )}
         </section>

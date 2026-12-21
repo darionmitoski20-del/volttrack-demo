@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Clock, FileText, Pencil, Trash2 } from 'lucide-react';
 import {
   formatDate,
@@ -24,6 +25,8 @@ import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/Modal';
 import { QueryBoundary, EmptyState } from '@/components/ui/states';
 import { EditMyEntryModal } from '@/components/forms/EditMyEntryModal';
+import { AddHoursModal } from '@/components/forms/AddHoursModal';
+import { useTimeMode } from '@/hooks/useCompany';
 import { PdfExportModal } from '@/components/reports/PdfExportModal';
 
 type QuickRange = 'all' | 'today' | 'this-week' | 'last-week' | 'this-month';
@@ -144,6 +147,8 @@ function SwipeRow({
 export function MyTimeEntriesPage() {
   const { timezone, userId } = useCompanyContext();
   const [chip, setChip] = useState<QuickRange>('this-week');
+  const timeMode = useTimeMode();
+  const [showAddHours, setShowAddHours] = useState(false);
   const [showPdf, setShowPdf] = useState(false);
   const [editing, setEditing] = useState<TimeEntryDetail | null>(null);
   const [deleting, setDeleting] = useState<TimeEntryDetail | null>(null);
@@ -217,7 +222,25 @@ export function MyTimeEntriesPage() {
         isEmpty={(d) => d.length === 0}
         empty={
           <Card>
-            <EmptyState icon={Clock} title="No shifts here" description="Tap + below to add your hours." />
+            {timeMode === 'manual' ? (
+              <EmptyState
+                icon={Clock}
+                title="No shifts here"
+                description="Add the hours you worked and they will show up here."
+                action={<Button onClick={() => setShowAddHours(true)}>Add hours</Button>}
+              />
+            ) : (
+              <EmptyState
+                icon={Clock}
+                title="No shifts here"
+                description="Clock in on Home when you start work. Missed a shift? Ask for a correction on Home."
+                action={
+                  <Link to="/me" className="inline-flex items-center rounded-xl bg-navy-900 px-4 py-2 text-sm font-semibold text-white hover:bg-navy-800">
+                    Go to Clock In
+                  </Link>
+                }
+              />
+            )}
           </Card>
         }
       >
@@ -252,6 +275,7 @@ export function MyTimeEntriesPage() {
         onCancel={() => setDeleting(null)}
       />
       <PdfExportModal open={showPdf} onClose={() => setShowPdf(false)} />
+      <AddHoursModal open={showAddHours} onClose={() => setShowAddHours(false)} />
     </div>
   );
 }

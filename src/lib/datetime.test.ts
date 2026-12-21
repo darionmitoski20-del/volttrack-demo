@@ -93,3 +93,12 @@ describe('calendar & duration helpers', () => {
     expect(minutesToHours(30)).toBe(0.5);
   });
 });
+
+describe('minutesBetween uses the clock minutes people see', () => {
+  it('15:41:50 to 15:43:10 is 2 minutes, same as "15:41 – 15:43"', () => {
+    expect(minutesBetween('2026-12-20T20:41:50Z', '2026-12-20T20:43:10Z')).toBe(2);
+  });
+  it('15:41:05 to 15:42:55 is 1 minute', () => {
+    expect(minutesBetween('2026-12-20T20:41:05Z', '2026-12-20T20:42:55Z')).toBe(1);
+  });
+});

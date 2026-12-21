@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { useActiveWorkers } from '@/hooks/useActiveWorkers';
 import { Pencil, Clock } from 'lucide-react';
 import {
   formatDate,
@@ -86,13 +88,37 @@ export function TimeEntriesPage({ switcher }: { switcher?: React.ReactNode } = {
     }),
     [employeeId, jobSiteId, status, startKey, endKey],
   );
-  const entries = useTimeEntries(filters);
+  const entriesAll = useTimeEntries(filters);
+
+  // Opened from the dashboard's "missed clock-outs" task: show ONLY those shifts.
+  const [params, setParams] = useSearchParams();
+  const focusMissed = params.get('focus') === 'missed';
+  const active = useActiveWorkers();
+  const missedIds = useMemo(
+    () => new Set((active.data ?? []).filter((w) => w.status === 'missing_clockout').map((w) => w.entry.id)),
+    [active.data],
+  );
+  const entries = focusMissed && entriesAll.data
+    ? { ...entriesAll, data: entriesAll.data.filter((e) => missedIds.has(e.id)) }
+    : entriesAll;
+  const clearFocus = () => setParams({ view: 'shifts' }, { replace: true });
 
   return (
     <div>
       <PageHeader title="Timesheets" subtitle="Every shift: review, filter and correct recorded hours." />
       {switcher}
       <CorrectionRequestsCard />
+
+      {focusMissed && (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm">
+          <span className="font-semibold text-red-800">
+            Showing only missed clock-outs ({missedIds.size}): shifts still open after 12 hours.
+          </span>
+          <button type="button" onClick={clearFocus} className="font-semibold text-navy-700 underline underline-offset-2">
+            Show all shifts
+          </button>
+        </div>
+      )}
 
       {/* Quick range chips */}
       <div className="mb-3 flex flex-wrap gap-1.5">
