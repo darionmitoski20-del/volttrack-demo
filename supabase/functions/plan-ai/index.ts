@@ -45,6 +45,12 @@ const CLAUDE_MODEL = Deno.env.get('ANTHROPIC_MODEL') ?? 'claude-opus-5-5';
 const PICKABLE = ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5', 'gpt-6-astra', 'gpt-6.1-sol', 'gpt-6.1-terra', 'gpt-6-luna', 'gpt-5-nano'];
 const DAILY = Number(Deno.env.get('PLAN_AI_DAILY') ?? '20');
 const DAILY_Q = 60;
+// DEMO: each visitor may spend at most this many US dollars on Ask Volt (an estimate; prices per 1M tokens, on the high side).
+const DEMO_USER_BUDGET_USD = 1;
+function demoCost(model: string, usage: { input_tokens?: number; output_tokens?: number } | null | undefined): number {
+  const [pin, pout] = /nano/.test(model) ? [0.1, 0.4] : /mini|terra/.test(model) ? [0.75, 3] : [2.5, 10];
+  return ((usage?.input_tokens ?? 0) * pin + (usage?.output_tokens ?? 0) * pout) / 1_000_000;
+}
 const MAX_PDF = 32 * 1024 * 1024; // OpenAI / Claude file limit
 
 const REPORT_PROMPT = `You are a senior US electrical estimator working for an ELECTRICAL contractor. The attached file
@@ -989,6 +995,8 @@ Deno.serve(async (req) => {
       const imageMime = String(body.image_mime ?? 'image/jpeg');
       const imagePath = typeof body.image_path === 'string' && body.image_path.startsWith(`${uid}/`) ? body.image_path : null;
       if (!text && !image) return json({ error: 'Write a question' }, 400);
+      const { data: spentNow } = await admin.rpc('demo_ai_spent', { p_user: uid });
+      if (Number(spentNow ?? 0) >= DEMO_USER_BUDGET_USD) return json({ error: `You have used the $${DEMO_USER_BUDGET_USD} of AI that the demo gives each visitor. Thank you for trying it!` }, 429);
       if (image && image.length > 14_000_000) return json({ error: 'The photo is too big' }, 400);
       if (image && !/^image\/(png|jpe?g|webp|gif)$/.test(imageMime)) return json({ error: 'Use a JPG or PNG photo' }, 400);
 
@@ -1051,6 +1059,7 @@ Deno.serve(async (req) => {
           });
           const out = await r.json().catch(() => ({}));
           if (!r.ok) { lastErr = out?.error?.message ?? `HTTP ${r.status}`; break; }
+          await admin.rpc('demo_ai_add', { p_user: uid, p_usd: demoCost(model, out.usage) });
           // deno-lint-ignore no-explicit-any
           const calls = (out.output ?? []).filter((o: any) => o.type === 'function_call');
           if (!calls.length || step === 3) { answer = openaiText(out); ok = true; break; }
@@ -1083,6 +1092,7 @@ Deno.serve(async (req) => {
           body: JSON.stringify({ model: 'gpt-5-nano', reasoning: { effort: 'minimal' }, input: `Update this short memory about a VoltTrack user (max 100 words, plain lines). Keep durable facts only: what they work on, recurring questions, preferences (language, units). Drop one-off details and anything about pay or health.\n\nOLD MEMORY:\n${mem?.summary || '(empty)'}\n\nRECENT CHAT:\n${convo}` }),
         });
         const out = await r.json().catch(() => ({}));
+        if (r.ok) await admin.rpc('demo_ai_add', { p_user: uid, p_usd: demoCost('gpt-5-nano', out.usage) });
         const summary = r.ok ? openaiText(out).slice(0, 1200) : (mem?.summary ?? '');
         await admin.from('ai_memory').upsert({ user_id: uid, company_id, summary, pending: 0, updated_at: new Date().toISOString() });
       };
