@@ -47,7 +47,7 @@ export function TopHeader() {
             {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
           <span className="lg:hidden">
-            <Logo />
+            <Logo dark />
           </span>
           {role === 'owner' ? (
             <button

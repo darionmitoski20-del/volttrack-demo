@@ -30,7 +30,7 @@ function Sparkline({ values, color }: { values: number[]; color: string }) {
   const line = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
   const id = `g${color.replace('#', '')}`;
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden className="h-[30px] w-16 shrink-0 sm:w-[84px]">
+    <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden className="h-[26px] w-11 shrink sm:h-[30px] sm:w-[84px] sm:shrink-0">
       <defs>
         <linearGradient id={id} x1="0" x2="0" y1="0" y2="1">
           <stop offset="0" stopColor={color} stopOpacity="0.22" />
@@ -52,8 +52,8 @@ function Kpi({ icon: Icon, tint, label, value, unit, spark, color, foot, to }: {
         <span className={`grid h-7 w-7 place-items-center rounded-lg ${tint}`}><Icon className="h-4 w-4" /></span>
         <span className="truncate text-xs font-medium text-ink-muted sm:text-[13px]">{label}</span>
       </div>
-      <div className="mt-3 flex items-end justify-between gap-2">
-        <p className="min-w-0 truncate text-xl font-bold leading-none tracking-tight text-ink tabular-nums sm:text-[26px]">
+      <div className="mt-3 flex items-end justify-between gap-1.5">
+        <p className="min-w-0 whitespace-nowrap text-lg font-bold leading-none tracking-tight text-ink tabular-nums sm:text-[26px]">
           {value}
           {unit && <span className="ml-1 text-sm font-medium text-ink-subtle sm:text-lg">{unit}</span>}
         </p>
@@ -235,7 +235,7 @@ export function DesktopDashboard(props: {
 
       {props.onboarding}
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(300px,1fr)]">
+      <div className="grid grid-cols-1 gap-4 sm:gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(300px,1fr)]">
         <section className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-navy-100 bg-white shadow-card">
           <div className="flex items-center justify-between px-4 py-3">
             <div className="flex items-center gap-2">

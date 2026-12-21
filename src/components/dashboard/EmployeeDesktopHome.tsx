@@ -137,7 +137,7 @@ export function EmployeeDesktopHome(props: {
         </Link>
       </div>
 
-      <div className="grid gap-4 sm:gap-5 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:gap-5 xl:grid-cols-2">
         <ShiftCard timezone={timezone} todayMinutes={props.todayMinutes} defaultSiteId={site?.id ?? null} mode={props.mode}
           onAddHours={props.onAddHours} onCorrection={props.onCorrection} pendingRequests={props.pendingRequests} />
 
