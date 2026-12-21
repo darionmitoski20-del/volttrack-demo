@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
-export interface MapSite { id: string; name: string; lat: number; lng: number; crewNow: number }
+export interface MapSite { id: string; name: string; lat: number; lng: number; crewNow: number; note?: string }
 
 const pin = (active: boolean) =>
   L.divIcon({
@@ -31,10 +31,9 @@ export function JobSitesMap({ sites, linkBase = '/app/job-sites', zoom = 14 }: {
   useEffect(() => {
     if (!el.current || map.current) return;
     map.current = L.map(el.current, { zoomControl: true, scrollWheelZoom: false, attributionControl: true }).setView([40.73, -74.2], 11);
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
-      subdomains: 'abcd',
-      attribution: '&copy; OpenStreetMap &copy; CARTO',
+      attribution: '&copy; OpenStreetMap contributors',
     }).addTo(map.current);
     map.current.zoomControl.setPosition('bottomleft');
     layer.current = L.layerGroup().addTo(map.current);
@@ -56,7 +55,7 @@ export function JobSitesMap({ sites, linkBase = '/app/job-sites', zoom = 14 }: {
       const mk = L.marker([s.lat, s.lng], { icon: pin(s.crewNow > 0), title: s.name }).addTo(g);
       mk.bindPopup(
         `<button data-site="${s.id}" style="all:unset;cursor:pointer;display:block;font:600 13px system-ui;color:#0d1526">${esc(s.name)} ›</button>
-         <span style="font:12px system-ui;color:#5b6472">${s.crewNow > 0 ? `${s.crewNow} on site` : 'Nobody on site'}</span>`,
+         <span style="font:12px system-ui;color:#5b6472">${esc(s.note ?? (s.crewNow > 0 ? `${s.crewNow} on site` : 'Nobody on site'))}</span>`,
         { closeButton: false, offset: [0, 0] },
       );
       mk.on('popupopen', (e) => {

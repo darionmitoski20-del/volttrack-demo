@@ -148,7 +148,7 @@ export function EmployeeDesktopHome(props: {
           </div>
           <div className="relative z-0 h-[180px] flex-1 border-y border-navy-100 bg-navy-50">
             {hasMap ? (
-              <JobSitesMap sites={[{ id: site.id, name: site.name, lat: Number(site.lat), lng: Number(site.lng), crewNow: 1 }]} linkBase="/me/job-sites" zoom={13} />
+              <JobSitesMap sites={[{ id: site.id, name: site.name, lat: Number(site.lat), lng: Number(site.lng), crewNow: 1, note: 'Your job site' }]} linkBase="/me/job-sites" zoom={13} />
             ) : (
               <div className="grid h-full place-items-center text-sm text-ink-muted"><MapPin className="h-6 w-6 text-ink-subtle" /></div>
             )}
