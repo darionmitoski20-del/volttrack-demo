@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Building2, Camera } from 'lucide-react';
+import { Building2, Camera, Zap } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { errorMessage } from '@/lib/supabase';
@@ -33,10 +33,13 @@ export function LogoUploader({
   logoUrl,
   companyName,
   onUploaded,
+  variant = 'row',
 }: {
   logoUrl: string | null;
   companyName: string;
   onUploaded: (url: string) => void;
+  /** 'avatar': a big square logo with a small camera button, for the settings side card. */
+  variant?: 'row' | 'avatar';
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
@@ -84,8 +87,43 @@ export function LogoUploader({
     }
   }
 
+  const fileInput = (
+    <input
+      ref={inputRef}
+      type="file"
+      accept="image/png,image/jpeg,image/webp"
+      className="hidden"
+      onChange={(e) => {
+        const file = e.target.files?.[0];
+        if (file) handleFile(file);
+        e.target.value = '';
+      }}
+    />
+  );
+
   return (
     <>
+      {variant === 'avatar' ? (
+        <div className="relative mx-auto h-20 w-20">
+          <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-2xl bg-navy-950">
+            {logoUrl ? (
+              <img src={logoUrl} alt={`${companyName} logo`} className="h-full w-full object-cover" />
+            ) : (
+              <Zap className="h-10 w-10 text-amber-500" />
+            )}
+          </div>
+          <button
+            type="button"
+            aria-label={logoUrl ? 'Change logo' : 'Upload logo'}
+            title={logoUrl ? 'Change logo' : 'Upload logo'}
+            onClick={() => inputRef.current?.click()}
+            className="absolute -bottom-2 -right-2 grid h-8 w-8 place-items-center rounded-full bg-amber-500 text-amber-950 ring-4 ring-navy-800 transition-colors hover:bg-amber-400"
+          >
+            <Camera className="h-4 w-4" />
+          </button>
+          {fileInput}
+        </div>
+      ) : (
       <div className="flex items-center gap-4">
         <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-navy-100 bg-navy-50">
           {logoUrl ? (
@@ -106,18 +144,9 @@ export function LogoUploader({
           </Button>
           <p className="mt-1 text-xs text-ink-subtle">PNG or JPG, square works best.</p>
         </div>
-        <input
-          ref={inputRef}
-          type="file"
-          accept="image/png,image/jpeg,image/webp"
-          className="hidden"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) handleFile(file);
-            e.target.value = '';
-          }}
-        />
+        {fileInput}
       </div>
+      )}
 
       <Modal open={!!imageSrc} onClose={() => setImageSrc(null)} title="Adjust logo" className="max-w-sm">
         <div className="space-y-4">
