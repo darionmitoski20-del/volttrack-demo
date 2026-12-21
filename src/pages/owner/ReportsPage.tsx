@@ -124,7 +124,7 @@ export function ReportsPage() {
         minutesToHours(r.totalMinutes),
       ]),
     );
-    downloadCsv(`volttrack-hours_${startKey}_to_${endKey}.csv`, csv);
+    downloadCsv(`volttracking-hours_${startKey}_to_${endKey}.csv`, csv);
   };
 
   const exportSites = () => {
@@ -134,7 +134,7 @@ export function ReportsPage() {
       ['Job site', 'Actual hours', 'Estimated hours'],
       data.byJobSite.map((r) => [r.name, minutesToHours(r.actualMinutes), r.estimatedHours ?? '']),
     );
-    downloadCsv(`volttrack-jobsites_${startKey}_to_${endKey}.csv`, csv);
+    downloadCsv(`volttracking-jobsites_${startKey}_to_${endKey}.csv`, csv);
   };
 
   return (

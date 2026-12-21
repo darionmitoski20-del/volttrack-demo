@@ -86,7 +86,7 @@ export function AuditPage() {
       ]),
     );
     const suffix = startKey && endKey ? `${startKey}_to_${endKey}` : 'all';
-    downloadCsv(`volttrack-activity_${suffix}.csv`, csv);
+    downloadCsv(`volttracking-activity_${suffix}.csv`, csv);
   };
 
   return (

@@ -78,7 +78,7 @@ export function EmployeeStatsPage() {
           ];
         }),
       );
-      downloadCsv(`volttrack-my-hours_${localDateKey(new Date(), timezone)}.csv`, csv);
+      downloadCsv(`volttracking-my-hours_${localDateKey(new Date(), timezone)}.csv`, csv);
     } finally {
       setCsvBusy(false);
     }

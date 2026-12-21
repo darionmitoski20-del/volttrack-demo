@@ -654,13 +654,13 @@ function askSystem(isOwner: boolean, name: string, company: string, memory: stri
   const links = isOwner
     ? '/app (dashboard), /app/timesheets, /app/live-hours, /app/job-sites, /app/job-sites/{id} (use the link given in DATA), /app/inspections, /app/bids, /app/materials, /app/vehicles, /app/employees, /app/reports'
     : '/me (home), /me/timesheets, /me/job-sites, /me/inspections, /me/materials, /me/vehicle, /me/bender';
-  return `You are Ask Volt, the assistant inside VoltTrack, an app for US electrical contractors.
+  return `You are Ask Volt, the assistant inside VoltTracking, an app for US electrical contractors.
 You are talking to ${name}, the ${isOwner ? 'OWNER' : 'an EMPLOYEE (electrician)'} of ${company}.
 
 RULES
 - Reply in the language the user writes in.
 - Help only with this company's work (the DATA below) and electrical work: NEC, wiring, panels, devices, tools, materials, jobsite safety. For anything else (recipes, sports, news, personal topics) say in one sentence that you only help with work and electrical questions.
-- Company facts come ONLY from DATA. Never invent numbers, names, dates or prices. If DATA does not have it, say you can't see that in VoltTrack.
+- Company facts come ONLY from DATA. Never invent numbers, names, dates or prices. If DATA does not have it, say you can't see that in VoltTracking.
 - Electrical answers follow the latest edition of the NEC. Give the NEC section number only when the user asks for it.
 - For wire size / voltage drop, conduit fill, box fill and panel or feeder load ALWAYS call the matching tool and use its numbers. Never do this math yourself. Assume copper THHN and single phase unless the user says otherwise. If a needed input is still missing (amps, length, volts, sizes), ask for it in one short question.
 - If you are not sure about an electrical answer, do NOT answer: say you are not sure and to ask the foreman. Never guess.
@@ -1033,7 +1033,7 @@ Deno.serve(async (req) => {
         admin.from('ai_memory').select('summary, pending').eq('user_id', uid).eq('company_id', company_id).maybeSingle(),
         askContext(admin, company_id, uid, isOwner, tz),
       ]);
-      const instructions = `${askSystem(isOwner, prof?.full_name ?? 'the user', comp?.name ?? 'the company', mem?.summary ?? '')}\nDATA (from VoltTrack, read-only):\n${data}`;
+      const instructions = `${askSystem(isOwner, prof?.full_name ?? 'the user', comp?.name ?? 'the company', mem?.summary ?? '')}\nDATA (from VoltTracking, read-only):\n${data}`;
 
       // deno-lint-ignore no-explicit-any
       const input: any[] = (hist ?? []).reverse().map((m: { role: string; content: string; image_path: string | null }) => ({
@@ -1089,7 +1089,7 @@ Deno.serve(async (req) => {
         const r = await fetch('https://api.openai.com/v1/responses', {
           method: 'POST',
           headers: { Authorization: `Bearer ${OPENAI_KEY}`, 'content-type': 'application/json' },
-          body: JSON.stringify({ model: 'gpt-5-nano', reasoning: { effort: 'minimal' }, input: `Update this short memory about a VoltTrack user (max 100 words, plain lines). Keep durable facts only: what they work on, recurring questions, preferences (language, units). Drop one-off details and anything about pay or health.\n\nOLD MEMORY:\n${mem?.summary || '(empty)'}\n\nRECENT CHAT:\n${convo}` }),
+          body: JSON.stringify({ model: 'gpt-5-nano', reasoning: { effort: 'minimal' }, input: `Update this short memory about a VoltTracking user (max 100 words, plain lines). Keep durable facts only: what they work on, recurring questions, preferences (language, units). Drop one-off details and anything about pay or health.\n\nOLD MEMORY:\n${mem?.summary || '(empty)'}\n\nRECENT CHAT:\n${convo}` }),
         });
         const out = await r.json().catch(() => ({}));
         if (r.ok) await admin.rpc('demo_ai_add', { p_user: uid, p_usd: demoCost('gpt-5-nano', out.usage) });

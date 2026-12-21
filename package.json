@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "VoltTrack — workforce & work-hours management for electrical contractors.",
+  "description": "VoltTracking — workforce & work-hours management for electrical contractors.",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",

@@ -49,7 +49,7 @@ export function downloadBackup(backup: DataBackup): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `volttrack-backup_${backup.period}.json`;
+  a.download = `volttracking-backup_${backup.period}.json`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

@@ -57,7 +57,7 @@ export function TopHeader() {
           )}
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold text-ink">
-              {membership?.company.name ?? 'VoltTrack'}
+              {membership?.company.name ?? 'VoltTracking'}
             </p>
             <p className="text-xs capitalize text-ink-subtle">{role} workspace</p>
           </div>

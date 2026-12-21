@@ -9,7 +9,7 @@ export function Logo({ className, compact = false }: { className?: string; compa
       </span>
       {!compact && (
         <span className="text-lg tracking-tight text-white">
-          Volt<span className="text-volt-400">Track</span>
+          Volt<span className="text-volt-400">Tracking</span>
         </span>
       )}
     </span>

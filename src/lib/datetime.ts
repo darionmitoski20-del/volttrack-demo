@@ -1,5 +1,5 @@
 /**
- * Centralized date & timezone utility for VoltTrack.
+ * Centralized date & timezone utility for VoltTracking.
  *
  * Rules of the road:
  *  - Every instant is STORED in UTC (the DB uses timestamptz / ISO strings).

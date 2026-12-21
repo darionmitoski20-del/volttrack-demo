@@ -15,11 +15,11 @@ self.addEventListener('push', (event) => {
   try {
     payload = event.data.json();
   } catch {
-    payload = { title: 'VoltTrack', body: event.data.text() };
+    payload = { title: 'VoltTracking', body: event.data.text() };
   }
   const { title, body, url } = payload;
   event.waitUntil(
-    self.registration.showNotification(title || 'VoltTrack', {
+    self.registration.showNotification(title || 'VoltTracking', {
       body,
       icon: new URL('volt.svg', self.registration.scope).href,
       badge: new URL('volt.svg', self.registration.scope).href,

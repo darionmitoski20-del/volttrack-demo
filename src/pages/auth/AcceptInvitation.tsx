@@ -131,7 +131,7 @@ export function AcceptInvitation() {
   return (
     <AuthLayout
       title="Accept your invitation"
-      subtitle={`You've been invited to join ${preview.company_name ?? 'a company'} on VoltTrack.`}
+      subtitle={`You've been invited to join ${preview.company_name ?? 'a company'} on VoltTracking.`}
       footer={
         <>
           Already set up?{' '}

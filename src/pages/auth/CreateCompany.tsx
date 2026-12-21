@@ -105,7 +105,7 @@ export function CreateCompany() {
       subtitle={
         alreadySignedIn
           ? "You're signed in — just add your company details."
-          : 'Set up VoltTrack for your crew in under a minute.'
+          : 'Set up VoltTracking for your crew in under a minute.'
       }
       footer={
         alreadySignedIn ? undefined : (

@@ -25,7 +25,7 @@ export function AuthLayout({
             company&apos;s timezone.
           </p>
         </div>
-        <p className="hidden text-xs text-navy-400 lg:block">© {new Date().getFullYear()} VoltTrack</p>
+        <p className="hidden text-xs text-navy-400 lg:block">© {new Date().getFullYear()} VoltTracking</p>
       </div>
 
       {/* Form panel */}

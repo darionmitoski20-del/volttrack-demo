@@ -1,4 +1,4 @@
-# VoltTrack — public demo
+# VoltTracking — public demo
 
 This is the demo copy of VoltTrack for prospective customers. Live: https://darionmitoski20-del.github.io/volttrack-demo
 
@@ -9,7 +9,7 @@ This is the demo copy of VoltTrack for prospective customers. Live: https://dari
 
 ---
 
-# VoltTrack ⚡
+# VoltTracking ⚡
 
 Workforce & time tracking SaaS built for electrical contractors.  
 React + TypeScript + Vite + Tailwind CSS + Supabase.

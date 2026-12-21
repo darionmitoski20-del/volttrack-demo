@@ -43,7 +43,7 @@ export function Sidebar() {
           );
         })}
       </nav>
-      <div className="px-5 py-4 text-xs text-navy-400">VoltTrack · v1.0</div>
+      <div className="px-5 py-4 text-xs text-navy-400">VoltTracking · v1.0</div>
     </aside>
   );
 }

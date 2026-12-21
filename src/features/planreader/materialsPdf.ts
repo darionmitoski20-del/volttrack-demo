@@ -122,7 +122,7 @@ export function materialsPdf({ report: r, companyName, standards = {}, standardK
   doc.setTextColor(...NAVY).setFont('helvetica', 'bold').setFontSize(15).text('V', M + 8.5, 52);
   doc.setFontSize(14).text(companyName || 'Materials by room', M + 36, 46);
   doc.setFont('helvetica', 'normal').setFontSize(9).setTextColor(...MUTED).text('Materials by room', M + 36, 58);
-  doc.text(['Made with VoltTrack', new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }), clean(project.issue_date)].filter(Boolean), W - M, 42, { align: 'right' });
+  doc.text(['Made with VoltTracking', new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }), clean(project.issue_date)].filter(Boolean), W - M, 42, { align: 'right' });
   doc.setDrawColor(...NAVY).setLineWidth(2).line(M, 72, W - M, 72);
 
   doc.setTextColor(27, 35, 51).setFont('helvetica', 'bold').setFontSize(20);
