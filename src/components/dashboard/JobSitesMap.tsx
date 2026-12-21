@@ -48,6 +48,7 @@ export function JobSitesMap({ sites, linkBase = '/app/job-sites', zoom = 14 }: {
     const g = layer.current;
     if (!m || !g) return;
     g.clearLayers();
+    m.invalidateSize();
     if (!sites.length) return;
     let busiest: L.Marker | null = null;
     let most = -1;

@@ -224,10 +224,10 @@ export function DesktopDashboard(props: {
           spark={upTo(d?.dayMinutes ?? [])} color="#10b981" to="/app/live-hours"
           foot={<span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />{working} working · {onBreak} on break</span>} />
         <Kpi icon={Clock} tint="bg-blue-50 text-blue-600" label="Hours worked" value={props.loading ? '…' : hm(d?.weekMinutes ?? 0)}
-          spark={upTo(cum(d?.dayMinutes ?? []))} color="#3b82f6" to="/app/timesheets?view=shifts" foot={<Trend pct={hoursPct} />} />
+          spark={upTo(cum(d?.dayMinutes ?? []))} color="#3b82f6" to="/app/timesheets?view=shifts" foot={(d?.weekMinutes ?? 0) > 0 ? <Trend pct={hoursPct} /> : <span>Week just started · last week {hm(d?.lastWeekMinutes ?? 0)}</span>} />
         <Kpi icon={DollarSign} tint="bg-violet-50 text-violet-600" label="Labor cost" value={props.loading ? '…' : usd(d?.laborWeek ?? 0)}
           spark={upTo(cum(d?.dayLabor ?? []))} color="#8b5cf6" to="/app/reports"
-          foot={props.hasRates ? <Trend pct={laborPct} /> : <span>Set hourly rates to see labor</span>} />
+          foot={!props.hasRates ? <span>Set hourly rates to see labor</span> : (d?.laborWeek ?? 0) > 0 ? <Trend pct={laborPct} /> : <span>Last week {usd(d?.lastWeekLabor ?? 0)}</span>} />
         <Kpi icon={MapPin} tint="bg-amber-50 text-amber-600" label="Active job sites" value={String(activeSites.length)}
           spark={upTo(d?.daySites ?? [])} color="#f59e0b" to="/app/job-sites"
           foot={<span>{staffed} staffed · {planned} planned</span>} />
