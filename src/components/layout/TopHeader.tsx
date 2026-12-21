@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, NavLink } from 'react-router-dom';
-import { ChevronDown, LogOut, UserRound, Settings, Menu, X } from 'lucide-react';
+import { Building2, ChevronDown, LogOut, UserRound, Settings, Menu, X } from 'lucide-react';
+import { HeaderSearch } from './HeaderSearch';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useBidsEnabled, useBenderEnabled } from '@/hooks/useCompany';
@@ -48,23 +49,38 @@ export function TopHeader() {
           <span className="lg:hidden">
             <Logo compact />
           </span>
-          {membership?.company.logo_url && (
-            <img
-              src={membership.company.logo_url}
-              alt=""
-              className="hidden h-8 w-8 shrink-0 rounded-lg object-cover sm:block"
-            />
+          {role === 'owner' ? (
+            <button
+              type="button"
+              onClick={() => navigate('/app/settings')}
+              className="hidden items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-navy-50 sm:flex"
+              title="Company settings"
+            >
+              {membership?.company.logo_url ? (
+                <img src={membership.company.logo_url} alt="" className="h-8 w-8 shrink-0 rounded-lg object-cover" />
+              ) : (
+                <span className="grid h-8 w-8 place-items-center rounded-lg bg-navy-50 text-navy-600"><Building2 className="h-4 w-4" /></span>
+              )}
+              <span className="max-w-48 truncate text-sm font-semibold text-ink">{membership?.company.name ?? 'VoltTracking'}</span>
+              <ChevronDown className="h-4 w-4 text-ink-subtle" />
+            </button>
+          ) : (
+            <>
+              {membership?.company.logo_url && (
+                <img src={membership.company.logo_url} alt="" className="hidden h-8 w-8 shrink-0 rounded-lg object-cover sm:block" />
+              )}
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-ink">{membership?.company.name ?? 'VoltTracking'}</p>
+                <p className="text-xs capitalize text-ink-subtle">{role} workspace</p>
+              </div>
+            </>
           )}
-          <div className="min-w-0">
-            <p className="truncate text-sm font-semibold text-ink">
-              {membership?.company.name ?? 'VoltTracking'}
-            </p>
-            <p className="text-xs capitalize text-ink-subtle">{role} workspace</p>
-          </div>
         </div>
 
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-2">
+        {role === 'owner' && <HeaderSearch />}
         <NotificationsBell />
+        <span className="mx-1 hidden h-6 w-px bg-navy-100 sm:block" />
         <div className="relative">
           <button
             onClick={() => setMenuOpen((v) => !v)}
@@ -73,8 +89,9 @@ export function TopHeader() {
             className="flex items-center gap-2 rounded-xl py-1 pl-1 pr-2 hover:bg-navy-100"
           >
             <Avatar name={name} url={profile?.avatar_url} id={profile?.id} size="sm" />
-            <span className="hidden max-w-32 truncate text-sm font-medium text-ink sm:block">
-              {name}
+            <span className="hidden min-w-0 text-left sm:block">
+              <span className="block max-w-36 truncate text-sm font-semibold leading-tight text-ink">{name}</span>
+              <span className="block text-[11px] capitalize leading-tight text-ink-subtle">{role}</span>
             </span>
             <ChevronDown className="h-4 w-4 text-ink-subtle" />
           </button>

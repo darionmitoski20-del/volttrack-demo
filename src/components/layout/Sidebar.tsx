@@ -1,49 +1,117 @@
-import { NavLink } from 'react-router-dom';
+import { useState } from 'react';
+import { NavLink, useNavigate } from 'react-router-dom';
+import { ArrowLeftRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useBidsEnabled, useBenderEnabled } from '@/hooks/useCompany';
-import { navFor } from './nav';
+import { useTimesheets } from '@/hooks/useTimesheets';
+import { navFor, type NavItem } from './nav';
 import { Logo } from './Logo';
 import { ChatBadge } from '@/components/chat/ChatBadge';
+
+const GROUPS = ['Workspace', 'Operations', 'Insights'] as const;
+
+function Item({ item, badge }: { item: NavItem; badge?: number }) {
+  const Icon = item.icon;
+  return (
+    <NavLink
+      to={item.to}
+      end={item.end}
+      className={({ isActive }) =>
+        cn(
+          'flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors',
+          isActive ? 'bg-volt-500 font-semibold text-navy-900' : 'text-navy-200 hover:bg-navy-800 hover:text-white',
+        )
+      }
+    >
+      <span className="relative">
+        <Icon className="h-4 w-4" />
+        {item.to.endsWith('/chat') && <ChatBadge />}
+      </span>
+      <span className="flex-1">{item.label}</span>
+      {!!badge && <span className="grid h-5 min-w-5 place-items-center rounded-md bg-navy-700 px-1.5 text-[11px] font-semibold text-white">{badge}</span>}
+    </NavLink>
+  );
+}
+
+/** Demo only: the same visitor flips between the owner and the employee side. */
+function SwitchView({ to }: { to: 'owner' | 'employee' }) {
+  const { enterDemo } = useAuth();
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
+  return (
+    <button
+      type="button"
+      disabled={busy}
+      onClick={async () => {
+        setBusy(true);
+        try {
+          await enterDemo(to);
+          navigate(to === 'owner' ? '/app' : '/me', { replace: true });
+        } finally {
+          setBusy(false);
+        }
+      }}
+      className="flex w-full items-center justify-center gap-2 rounded-lg border border-navy-600 bg-navy-800 px-3 py-2.5 text-[13px] font-semibold text-volt-400 transition-colors hover:bg-navy-700 disabled:opacity-60"
+    >
+      <ArrowLeftRight className="h-4 w-4" />
+      {busy ? 'Switching…' : to === 'owner' ? 'Owner view' : 'Employee view'}
+    </button>
+  );
+}
 
 export function Sidebar() {
   const { role } = useAuth();
   const bidsEnabled = useBidsEnabled();
   const benderEnabled = useBenderEnabled();
   const items = navFor(role ?? 'employee', { bidsEnabled, benderEnabled });
+  const isOwner = role === 'owner';
+  const pending = useTimesheets(['submitted'], { enabled: isOwner }).data?.length ?? 0;
 
   return (
-    <aside className="hidden w-60 shrink-0 flex-col bg-navy-900 lg:flex">
+    <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col bg-navy-900 lg:flex">
       <div className="flex h-16 items-center px-5">
         <Logo />
       </div>
-      <nav className="flex-1 space-y-1 px-3 py-4" aria-label="Primary">
-        {items.map((item) => {
-          const Icon = item.icon;
-          return (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              className={({ isActive }) =>
-                cn(
-                  'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors',
-                  isActive
-                    ? 'bg-volt-500 text-navy-900'
-                    : 'text-navy-300 hover:bg-navy-800 hover:text-white',
-                )
-              }
-            >
-              <div className="relative">
-                <Icon className="h-5 w-5" />
-                {item.to.endsWith('/chat') && <ChatBadge />}
-              </div>
-              {item.label}
-            </NavLink>
-          );
-        })}
-      </nav>
-      <div className="px-5 py-4 text-xs text-navy-400">VoltTracking · v1.0</div>
+      {isOwner ? (
+        <>
+          <nav className="flex-1 overflow-y-auto px-3 pb-4" aria-label="Primary">
+            {GROUPS.map((g) => {
+              const list = items.filter((i) => i.group === g);
+              if (!list.length) return null;
+              return (
+                <div key={g} className="mt-4 first:mt-2">
+                  <p className="mb-1.5 px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-navy-400">{g}</p>
+                  <div className="space-y-0.5">
+                    {list.map((item) => (
+                      <Item key={item.to} item={item} badge={item.to === '/app/timesheets' ? pending : undefined} />
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </nav>
+          <div className="space-y-0.5 border-t border-navy-700 px-3 pb-3 pt-3">
+            {items.filter((i) => i.group === 'bottom').map((item) => (
+              <Item key={item.to} item={item} />
+            ))}
+            <div className="pt-2">
+              <SwitchView to="employee" />
+            </div>
+          </div>
+        </>
+      ) : (
+        <>
+          <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-3" aria-label="Primary">
+            {items.map((item) => (
+              <Item key={item.to} item={item} />
+            ))}
+          </nav>
+          <div className="border-t border-navy-700 p-3">
+            <SwitchView to="owner" />
+          </div>
+        </>
+      )}
     </aside>
   );
 }

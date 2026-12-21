@@ -11,9 +11,10 @@ const ENTRY_SELECT =
   'breaks(id, started_at, ended_at)';
 
 /** Company timesheets (owner view). Optionally filter by status. */
-export function useTimesheets(statuses?: TimesheetStatus[]) {
+export function useTimesheets(statuses?: TimesheetStatus[], opts: { enabled?: boolean } = {}) {
   const { companyId } = useCompanyContext();
   return useQuery({
+    enabled: opts.enabled ?? true,
     queryKey: ['timesheets', companyId, statuses ?? 'all'],
     queryFn: async (): Promise<TimesheetWithProfile[]> => {
       let q = supabase

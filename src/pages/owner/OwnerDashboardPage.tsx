@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Receipt, FileStack, Plus, ChevronRight, Clock } from 'lucide-react';
-import { formatDuration, formatTime, localDateKey, addDaysToKey, weekRange, minutesBetween } from '@/lib/datetime';
+import { ChevronRight } from 'lucide-react';
+import { formatDuration, localDateKey, addDaysToKey, weekRange } from '@/lib/datetime';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useCompanyContext } from '@/hooks/useCompanyContext';
 import { useEmployees, useWeeklyHoursByEmployee } from '@/hooks/useEmployees';
@@ -15,23 +15,16 @@ import { useBids } from '@/hooks/useBids';
 import { useInspections } from '@/hooks/useInspections';
 import { useOwnerDashboard } from '@/hooks/useOwnerDashboard';
 import { useVehicleIssues, useVehicles, useVehicleServices, vehicleFlags } from '@/hooks/useVehicles';
-import { Avatar } from '@/components/ui/widgets';
-import { Button } from '@/components/ui/Button';
 import { OnboardingChecklist, type OnboardingStep } from '@/components/OnboardingChecklist';
 import { ScanReceiptModal } from '@/components/forms/ScanReceiptModal';
+import { DesktopDashboard } from '@/components/dashboard/DesktopDashboard';
+import { useGarageItems, isLow } from '@/hooks/useGarage';
 
 const money = (n: number) => `$${n.toLocaleString('en-US', { maximumFractionDigits: n < 100 ? 2 : 0, minimumFractionDigits: n < 100 && n > 0 ? 2 : 0 })}`;
-const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 interface Todo { key: string; tag: string; tone: 'red' | 'amber' | 'blue'; title: string; sub: string; to: string }
 interface Upcoming { key: string; day: string; when: string; sort: string; title: string; to: string; tone: 'blue' | 'amber' | 'red' }
 
-const TONE: Record<string, string> = {
-  red: 'bg-red-100 text-red-700',
-  amber: 'bg-amber-100 text-amber-800',
-  blue: 'bg-blue-100 text-blue-700',
-};
-const BAR: Record<string, string> = { red: 'bg-red-500', amber: 'bg-amber-500', blue: 'bg-blue-500' };
 
 export function OwnerDashboardPage() {
   const { profile } = useAuth();
@@ -51,6 +44,7 @@ export function OwnerDashboardPage() {
   const vehicles = useVehicles();
   const vehicleServices = useVehicleServices();
   const vehicleIssues = useVehicleIssues();
+  const garage = useGarageItems();
   const [scanOpen, setScanOpen] = useState(false);
   const [showAllTodos, setShowAllTodos] = useState(false);
 
@@ -150,6 +144,9 @@ export function OwnerDashboardPage() {
     todos.push({ key: `t${u.key}`, tag: 'IN', tone: days <= 3 ? 'red' : 'blue', title: u.title, sub: `${u.when} · ${inDays}`, to: u.to });
   }
 
+  const low = (garage.data ?? []).filter(isLow);
+  if (low.length > 0) todos.push({ key: 'ls', tag: 'LS', tone: 'amber', title: `Low stock on ${low.length} item${low.length === 1 ? '' : 's'}`, sub: low.slice(0, 2).map((i) => i.name).join(', '), to: '/app/garage' });
+
   for (const v of vehicles.data ?? []) {
     for (const f of vehicleFlags(v, vehicleServices.data ?? [], vehicleIssues.data ?? [])) {
       todos.push({ key: `v${v.id}${f.key}`, tag: 'V', tone: f.tone === 'green' ? 'blue' : f.tone, title: `${v.name}: ${f.text}`, sub: [v.plate, v.driver?.full_name].filter(Boolean).join(' · '), to: '/app/vehicles' });
@@ -157,7 +154,6 @@ export function OwnerDashboardPage() {
   }
 
   const sites = (jobSites.data ?? []).filter((s) => s.status === 'active' || s.status === 'planned' || (d?.sites[s.id]?.minutes ?? 0) > 0);
-  const maxDay = Math.max(60, ...(d?.dayMinutes ?? [0]));
   const delta = d ? d.weekMinutes - d.lastWeekMinutes : 0;
   const weekMin = d?.weekMinutes ?? companyWeekMinutes;
   const todayIdx = Math.round((Date.parse(today) - Date.parse(weekRange(today).weekStart)) / 86400000);
@@ -251,207 +247,21 @@ export function OwnerDashboardPage() {
       </div>
 
       {/* ---------------- desktop layout ---------------- */}
-      <div className="hidden space-y-5 lg:block">
-      <section className="rounded-2xl bg-navy-900 px-5 py-6 text-white sm:px-7">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-sm text-navy-300">{companyCtx.name} · {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', timeZone: timezone })}</p>
-            <h1 className="mt-1 text-2xl font-bold tracking-tight">Hi {(profile?.full_name ?? '').split(' ')[0] || 'there'}, here is your company today</h1>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => setScanOpen(true)} className="flex h-10 items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3.5 text-sm font-semibold hover:bg-white/10">
-              <Receipt className="h-4 w-4" /> Scan receipt
-            </button>
-            {bidsEnabled && (
-              <Link to="/app/bids" className="flex h-10 items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3.5 text-sm font-semibold hover:bg-white/10">
-                <FileStack className="h-4 w-4" /> New bid
-              </Link>
-            )}
-            <Link to="/app/job-sites" className="flex h-10 items-center gap-2 rounded-xl bg-volt-500 px-4 text-sm font-bold text-navy-900 hover:bg-volt-400">
-              <Plus className="h-4 w-4" /> Job site
-            </Link>
-          </div>
-        </div>
-        <div className="mt-6 grid grid-cols-2 gap-5 lg:grid-cols-4">
-          {big.map((b) => (
-            <Link key={b.label} to={b.to} className="group">
-              <p className="text-xs font-semibold uppercase tracking-wider text-navy-300">{b.label}</p>
-              <p className="mt-1 text-3xl font-extrabold tracking-tight tabular-nums group-hover:text-volt-400">{dash.isLoading ? '…' : b.value}</p>
-              <p className={`text-xs ${b.good === true ? 'text-emerald-300' : b.good === false ? 'text-red-300' : 'text-navy-300'}`}>{b.note}</p>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      {!(company.isLoading || jobSites.isLoading || invitations.isLoading || employees.isLoading || active.isLoading || weeklyHours.isLoading) && <OnboardingChecklist steps={steps} />}
-
-      <div className="grid gap-5 xl:grid-cols-[minmax(230px,1fr)_minmax(0,2.4fr)_minmax(260px,1fr)]">
-        <section className="rounded-2xl border border-navy-100 bg-white p-4 shadow-sm">
-          <div className="mb-1 flex items-center justify-between">
-            <h2 className="font-semibold text-ink">To do</h2>
-            {todos.length > 0 && <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">{todos.length}</span>}
-          </div>
-          {todos.length === 0 ? (
-            <p className="py-6 text-center text-sm text-ink-muted">You're all caught up.</p>
-          ) : (
-            <ul>
-              {todos.map((t) => (
-                <li key={t.key}>
-                  <Link to={t.to} className="flex items-center gap-3 border-t border-navy-50 px-1 py-3 hover:bg-navy-50/50">
-                    <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold ${TONE[t.tone]}`}>{t.tag}</span>
-                    <span className="min-w-0 flex-1">
-                      <span className="line-clamp-2 break-words text-sm font-semibold text-ink">{t.title}</span>
-                      {t.sub && <span className="block truncate text-xs text-ink-muted">{t.sub}</span>}
-                    </span>
-                    <ChevronRight className="h-4 w-4 shrink-0 text-ink-subtle" />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <section className="min-w-0 rounded-2xl border border-navy-100 bg-white p-4 shadow-sm">
-          <div className="mb-2 flex items-center justify-between">
-            <h2 className="font-semibold text-ink">Job sites this week</h2>
-            <Link to="/app/job-sites" className="text-sm font-medium text-navy-700 hover:text-ink">All job sites</Link>
-          </div>
-          {sites.length === 0 ? (
-            <p className="py-6 text-center text-sm text-ink-muted">No active job sites yet.</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[460px] text-sm">
-                <thead>
-                  <tr className="whitespace-nowrap text-left text-[11px] uppercase tracking-wide text-ink-muted">
-                    <th className="px-2 py-2 font-semibold">Job site</th>
-                    <th className="px-2 py-2 font-semibold">Crew now</th>
-                    <th className="px-2 py-2 text-right font-semibold">Hours</th>
-                    <th className="px-2 py-2 text-right font-semibold">Material</th>
-                    <th className="px-2 py-2 text-right font-semibold">Punch</th>
-                    <th className="px-2 py-2" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {sites.map((s) => {
-                    const w = d?.sites[s.id];
-                    return (
-                      <tr key={s.id} className="border-t border-navy-50">
-                        <td className="px-2 py-3">
-                          <Link to={`/app/job-sites/${s.id}`} className="font-semibold text-ink hover:underline">{s.name}</Link>
-                          <span className="block max-w-[220px] truncate text-xs text-ink-muted">{s.client_name || s.address || s.status}</span>
-                        </td>
-                        <td className="px-2 py-3">
-                          <span className="flex items-center gap-1.5">
-                            <span className={`h-2 w-2 rounded-full ${(w?.crewNow ?? 0) > 0 ? 'bg-emerald-500' : 'bg-navy-200'}`} />
-                            {w?.crewNow ?? 0}
-                          </span>
-                        </td>
-                        <td className="px-2 py-3 text-right font-semibold tabular-nums">{formatDuration(w?.minutes ?? 0)}</td>
-                        <td className="px-2 py-3 text-right font-semibold tabular-nums">{money(w?.material ?? 0)}</td>
-                        <td className={`px-2 py-3 text-right font-semibold tabular-nums ${(w?.punchOpen ?? 0) > 0 ? 'text-red-600' : ''}`}>{w?.punchOpen ?? 0}</td>
-                        <td className="px-2 py-3 text-right">
-                          <Link to={`/app/job-sites/${s.id}/plans`} className="text-xs font-semibold text-navy-700 hover:underline">Plans</Link>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-          {openBids.length > 0 && (
-            <div className="mt-3 grid gap-2 sm:grid-cols-2">
-              {openBids.slice(0, 2).map((b) => (
-                <Link key={b.id} to={`/app/bids/${b.id}`} className="rounded-xl bg-navy-50/70 px-3 py-2.5 hover:bg-navy-50">
-                  <span className="block text-xs font-semibold text-ink-muted">Bid in progress</span>
-                  <span className="block truncate text-sm font-semibold text-ink">
-                    {b.site.name}{b.due_at ? ` · due ${new Date(b.due_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: timezone })}` : ''}
-                  </span>
-                </Link>
-              ))}
-            </div>
-          )}
-        </section>
-
-        <section className="rounded-2xl border border-navy-100 bg-white p-4 shadow-sm">
-          <h2 className="mb-3 font-semibold text-ink">This week</h2>
-          <div className="grid grid-cols-7 gap-1.5">
-            {DAYS.map((day, i) => {
-              const m = d?.dayMinutes[i] ?? 0;
-              return (
-                <div key={day} className={`flex flex-col items-center rounded-lg px-0.5 pb-1.5 pt-2 ${i === todayIdx ? 'bg-volt-300/40' : 'bg-navy-50/60'}`}>
-                  <span className="text-[10px] font-semibold text-ink-muted">{day}</span>
-                  <div className="mt-1 flex h-14 w-full items-end justify-center">
-                    <div className={`w-3 rounded-t ${i === todayIdx ? 'bg-volt-500' : 'bg-navy-600'}`} style={{ height: `${Math.max(m > 0 ? 6 : 2, (m / maxDay) * 56)}px` }} />
-                  </div>
-                  <span className="mt-1 text-[10px] font-semibold tabular-nums text-ink">{m ? `${Math.round(m / 60)}h` : ''}</span>
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="mt-3">
-            {upcoming.length === 0 ? (
-              <p className="border-t border-navy-50 py-3 text-sm text-ink-muted">Nothing scheduled in the next 30 days.</p>
-            ) : (() => {
-              // Only this week's dates sit under "This week"; later ones get their own "Upcoming" list.
-              const weekEnd = weekRange(today).weekEnd;
-              const thisWeek = upcoming.filter((u) => u.day <= weekEnd);
-              const later = upcoming.filter((u) => u.day > weekEnd);
-              const row = (u: Upcoming) => (
-                <Link key={u.key} to={u.to} className="flex gap-2.5 border-t border-navy-50 py-2.5 hover:bg-navy-50/50">
-                  <span className={`w-1 shrink-0 rounded-full ${BAR[u.tone]}`} />
-                  <span className="min-w-0">
-                    <span className="block text-xs font-semibold text-ink-muted">{u.when}</span>
-                    <span className="line-clamp-2 break-words text-sm font-semibold text-ink">{u.title}</span>
-                  </span>
-                </Link>
-              );
-              return (
-                <>
-                  {thisWeek.length === 0
-                    ? <p className="border-t border-navy-50 py-3 text-sm text-ink-muted">Nothing scheduled for the rest of this week.</p>
-                    : thisWeek.map(row)}
-                  {later.length > 0 && (
-                    <>
-                      <h3 className="mt-3 text-xs font-semibold uppercase tracking-wide text-ink-muted">Upcoming</h3>
-                      {later.map(row)}
-                    </>
-                  )}
-                </>
-              );
-            })()}
-          </div>
-
-          <div className="mt-2 rounded-xl bg-navy-50/70 px-3 py-2.5">
-            {(active.data?.length ?? 0) > 0 ? (
-              <>
-                <Link to="/app/live-hours" className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
-                  <span className="h-2 w-2 rounded-full bg-emerald-500" /> {active.data!.length} on the clock
-                </Link>
-                <ul className="space-y-1.5">
-                  {active.data!.slice(0, 4).map(({ entry }) => (
-                    <li key={entry.id} className="flex items-center gap-2 text-sm">
-                      <Avatar name={entry.profile?.full_name ?? '—'} id={entry.profile?.id} size="sm" />
-                      <span className="min-w-0 flex-1 truncate">{entry.profile?.full_name} <span className="text-ink-muted">· {entry.job_site?.name ?? 'No site'}</span></span>
-                      <span className="text-xs tabular-nums text-ink-muted">{formatDuration(minutesBetween(entry.clock_in, new Date()))}</span>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            ) : (
-              <p className="flex items-center gap-2 text-sm text-ink-muted">
-                <Clock className="h-4 w-4" />
-                Nobody on the clock{d?.lastOut ? ` · last out ${d.lastOut.name.split(' ')[0]}, ${formatTime(d.lastOut.at, timezone)}` : ''}
-              </p>
-            )}
-          </div>
-        </section>
-      </div>
-
-      <div className="flex justify-end">
-        <Link to="/app/reports"><Button variant="ghost" size="sm">Export a report</Button></Link>
-      </div>
+      <div className="hidden lg:block">
+        <DesktopDashboard
+          timezone={timezone}
+          data={d}
+          loading={dash.isLoading}
+          active={active.data ?? []}
+          crew={employees.data ?? []}
+          jobSites={jobSites.data ?? []}
+          todos={todos}
+          hasRates={hasRates}
+          bidsEnabled={bidsEnabled}
+          todayIdx={todayIdx}
+          onScan={() => setScanOpen(true)}
+          onboarding={setupLeft ? <OnboardingChecklist steps={steps} /> : null}
+        />
       </div>
 
       <ScanReceiptModal open={scanOpen} onClose={() => setScanOpen(false)} />

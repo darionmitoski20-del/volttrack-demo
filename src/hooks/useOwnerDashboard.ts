@@ -16,6 +16,11 @@ export interface OwnerDashboardData {
   punchFixedWeek: number;
   sites: Record<string, SiteWeek>;
   lastOut: { name: string; at: string } | null;
+  dayLabor: number[]; // Mon..Sun labor cost
+  lastWeekLabor: number;
+  daySites: number[]; // how many job sites had hours each day
+  /** Today's finished time per employee: minutes, last job site and last clock-in. */
+  today: Record<string, { minutes: number; siteId: string | null; lastIn: string }>;
 }
 
 interface EntryRow {
@@ -53,6 +58,10 @@ export function useOwnerDashboard(rates: Map<string, number> | undefined) {
       const dayMinutes = [0, 0, 0, 0, 0, 0, 0];
       let weekMinutes = 0, lastWeekMinutes = 0, laborWeek = 0;
       let lastOut: OwnerDashboardData['lastOut'] = null;
+      const dayLabor = [0, 0, 0, 0, 0, 0, 0];
+      const daySiteSets: Set<string>[] = Array.from({ length: 7 }, () => new Set<string>());
+      let lastWeekLabor = 0;
+      const todayMap: OwnerDashboardData['today'] = {};
 
       for (const e of entries.data) {
         if (!e.clock_out) { site(e.job_site_id).crewNow += 1; continue; }
@@ -64,11 +73,22 @@ export function useOwnerDashboard(rates: Map<string, number> | undefined) {
         if (ws === weekStart) {
           weekMinutes += min;
           const idx = Math.round((Date.parse(day) - Date.parse(weekStart)) / 86400000);
-          if (idx >= 0 && idx < 7) dayMinutes[idx] = (dayMinutes[idx] ?? 0) + min;
+          const cost = (min / 60) * (rates?.get(e.employee_id) ?? 0);
+          if (idx >= 0 && idx < 7) {
+            dayMinutes[idx] = (dayMinutes[idx] ?? 0) + min;
+            dayLabor[idx] = (dayLabor[idx] ?? 0) + cost;
+            if (e.job_site_id) daySiteSets[idx]!.add(e.job_site_id);
+          }
           site(e.job_site_id).minutes += min;
-          laborWeek += (min / 60) * (rates?.get(e.employee_id) ?? 0);
+          laborWeek += cost;
         } else if (ws === lastWeekStart) {
           lastWeekMinutes += min;
+          lastWeekLabor += (min / 60) * (rates?.get(e.employee_id) ?? 0);
+        }
+        if (day === today) {
+          const t = (todayMap[e.employee_id] ??= { minutes: 0, siteId: null, lastIn: e.clock_in });
+          t.minutes += min;
+          if (e.clock_in >= t.lastIn) { t.lastIn = e.clock_in; t.siteId = e.job_site_id; }
         }
         if (!lastOut || e.clock_out > lastOut.at) lastOut = { name: e.profile?.full_name ?? 'Someone', at: e.clock_out };
       }
@@ -93,7 +113,7 @@ export function useOwnerDashboard(rates: Map<string, number> | undefined) {
         }
       }
 
-      return { weekStart, dayMinutes, weekMinutes, lastWeekMinutes, laborWeek, materialWeek, receiptsWeek: receipts.size, punchOpen, punchFixedWeek, sites, lastOut };
+      return { weekStart, dayMinutes, weekMinutes, lastWeekMinutes, laborWeek, materialWeek, receiptsWeek: receipts.size, punchOpen, punchFixedWeek, sites, lastOut, dayLabor, lastWeekLabor, daySites: daySiteSets.map((x) => x.size), today: todayMap };
     },
     refetchInterval: 60_000,
   });

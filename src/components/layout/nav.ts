@@ -10,7 +10,6 @@ import {
   Settings,
   User,
   MessageSquare,
-  Zap,
   TrendingUp,
   Package,
   ClipboardCheck,
@@ -29,25 +28,27 @@ export interface NavItem {
   label: string;
   icon: LucideIcon;
   end?: boolean;
+  /** Owner side menu heading this item sits under; 'bottom' items sit at the foot of the menu. */
+  group?: 'Workspace' | 'Operations' | 'Insights' | 'bottom';
 }
 
 const OWNER_NAV: NavItem[] = [
-  { to: '/app', label: 'Dashboard', icon: LayoutDashboard, end: true },
-  { to: '/app/ask', label: 'Ask Volt', icon: Sparkles },
-  { to: '/app/employees', label: 'Employees', icon: Users },
-  { to: '/app/live-hours', label: 'Live Hours', icon: Zap },
-  { to: '/app/schedule', label: 'Schedule', icon: CalendarClock },
-  { to: '/app/job-sites', label: 'Job Sites', icon: MapPin },
-  { to: '/app/bids', label: 'Bids', icon: FileStack },
-  { to: '/app/timesheets', label: 'Timesheets', icon: CalendarCheck },
-  { to: '/app/inspections', label: 'Inspections', icon: ClipboardCheck },
-  { to: '/app/materials', label: 'Materials', icon: Package },
-  { to: '/app/garage', label: 'Garage', icon: Warehouse },
-  { to: '/app/vehicles', label: 'Vehicles', icon: Truck },
-  { to: '/app/reports', label: 'Reports', icon: BarChart3 },
-  { to: '/app/analysis', label: 'Analysis', icon: TrendingUp },
-  { to: '/app/chat', label: 'Chat', icon: MessageSquare },
-  { to: '/app/settings', label: 'Settings', icon: Settings },
+  { to: '/app', label: 'Dashboard', icon: LayoutDashboard, end: true, group: 'Workspace' },
+  { to: '/app/schedule', label: 'Schedule', icon: CalendarClock, group: 'Workspace' },
+  { to: '/app/live-hours', label: 'Time tracking', icon: Clock, group: 'Workspace' },
+  { to: '/app/timesheets', label: 'Timesheets', icon: CalendarCheck, group: 'Workspace' },
+  { to: '/app/employees', label: 'Crew', icon: Users, group: 'Workspace' },
+  { to: '/app/job-sites', label: 'Job sites', icon: MapPin, group: 'Workspace' },
+  { to: '/app/bids', label: 'Bids', icon: FileStack, group: 'Operations' },
+  { to: '/app/inspections', label: 'Inspections', icon: ClipboardCheck, group: 'Operations' },
+  { to: '/app/materials', label: 'Materials', icon: Package, group: 'Operations' },
+  { to: '/app/garage', label: 'Garage', icon: Warehouse, group: 'Operations' },
+  { to: '/app/vehicles', label: 'Vehicles', icon: Truck, group: 'Operations' },
+  { to: '/app/reports', label: 'Reports', icon: BarChart3, group: 'Insights' },
+  { to: '/app/analysis', label: 'Analysis', icon: TrendingUp, group: 'Insights' },
+  { to: '/app/ask', label: 'Ask Volt', icon: Sparkles, group: 'Insights' },
+  { to: '/app/chat', label: 'Chat', icon: MessageSquare, group: 'bottom' },
+  { to: '/app/settings', label: 'Settings', icon: Settings, group: 'bottom' },
 ];
 
 const EMPLOYEE_NAV: NavItem[] = [

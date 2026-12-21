@@ -117,6 +117,8 @@ export interface JobSite {
   address: string | null;
   description: string | null;
   status: JobSiteStatus;
+  lat?: number | null;
+  lng?: number | null;
   estimated_hours: number | null;
   budget_amount: number | null;
   start_date: string | null;
