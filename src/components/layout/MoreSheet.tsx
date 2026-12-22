@@ -8,6 +8,7 @@ import { useMyHoursSummary } from '@/hooks/useMyHoursSummary';
 import { useTimesheets } from '@/hooks/useTimesheets';
 import { useVehicleIssues, useVehicles, useVehicleServices, vehicleFlags } from '@/hooks/useVehicles';
 import type { NavItem } from './nav';
+import { SwitchView } from './Sidebar';
 
 // what each page is, in a few words (shown under the name)
 const SUB: Record<string, string> = {
@@ -70,6 +71,9 @@ export function MoreSheet({ items, onClose }: { items: NavItem[]; onClose: () =>
           </span>
           <span className="text-xl text-ink-subtle">›</span>
         </Link>
+        <div className="mt-3">
+          <SwitchView to={isOwner ? 'employee' : 'owner'} />
+        </div>
       </div>
     </div>
   );

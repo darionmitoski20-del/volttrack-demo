@@ -42,7 +42,7 @@ export function TopHeader() {
         <div className="flex items-center gap-2">
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="-ml-1 grid h-9 w-9 place-items-center rounded-lg text-ink hover:bg-navy-50 lg:hidden"
+            className="hidden"
             aria-label="Menu"
           >
             {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
