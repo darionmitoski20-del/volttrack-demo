@@ -1,6 +1,6 @@
 // Visit analytics for the demo (Google Analytics 4), same measurement ID as the marketing website.
 // Nothing loads until the measurement ID (G-...) is filled in, or when this browser opted out (?notrack=1).
-const ID: string = '';
+const ID: string = 'G-1LV3B0E2KH';
 
 declare global { interface Window { dataLayer?: unknown[]; gtag?: (...args: unknown[]) => void } }
 
