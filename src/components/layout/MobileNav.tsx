@@ -44,8 +44,12 @@ export function MobileNav() {
 
   return (
     <>
+      {/* keeps the end of the page clear of the bar (64px + 1px border) */}
+      <div aria-hidden className="shrink-0 lg:hidden" style={{ height: 'calc(65px + env(safe-area-inset-bottom))' }} />
+      {/* fixed, not sticky: on iPhone a sticky bar moves with the page when it bounces past the end,
+          and slides over the page's own fixed buttons (Schedule, Garage) */}
       <nav
-        className="sticky bottom-0 z-30 border-t border-[#eceef3] bg-white lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-[#eceef3] bg-white lg:hidden"
         aria-label="Primary"
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
