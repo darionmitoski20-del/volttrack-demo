@@ -235,15 +235,15 @@ export function SettingsPage() {
                   <span role="status" className="text-sm font-medium text-emerald-300">Changes saved.</span>
                 ) : (
                   <>
-                    <span className="text-sm font-medium">Unsaved changes</span>
+                    <span className="text-sm font-medium"><span className="sm:hidden">Not saved</span><span className="hidden sm:inline">Unsaved changes</span></span>
                     <div className="flex items-center gap-2">
-                      <button type="button" onClick={() => reset(toForm(c))} className="rounded-lg px-3 py-2 text-sm text-navy-200 hover:text-white">
+                      <button type="button" onClick={() => reset(toForm(c))} className="rounded-lg px-2 py-2 text-sm text-navy-200 hover:text-white sm:px-3">
                         Cancel
                       </button>
                       <button
                         type="submit"
                         disabled={isSubmitting}
-                        className="rounded-xl bg-amber-500 px-4 py-2 text-sm font-semibold text-amber-950 transition-colors hover:bg-amber-400 disabled:opacity-60"
+                        className="whitespace-nowrap rounded-xl bg-amber-500 px-3 py-2 text-sm font-semibold text-amber-950 transition-colors hover:bg-amber-400 disabled:opacity-60"
                       >
                         {isSubmitting ? 'Saving…' : 'Save changes'}
                       </button>
