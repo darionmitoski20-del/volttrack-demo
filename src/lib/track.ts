@@ -1,6 +1,6 @@
 // Visit analytics for the demo (Microsoft Clarity), same project as the marketing website.
 // Nothing loads until the project ID is filled in, or when this browser opted out (?notrack=1).
-const ID: string = '';
+const ID: string = 'zxw70aag6e';
 
 type Clarity = ((...args: unknown[]) => void) & { q?: unknown[] };
 declare global { interface Window { clarity?: Clarity } }
