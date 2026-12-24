@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Briefcase, HardHat } from 'lucide-react';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { errorMessage } from '@/lib/supabase';
+import { track } from '@/lib/track';
 import { Button } from '@/components/ui/Button';
 import { AuthLayout } from './AuthLayout';
 
@@ -22,6 +23,7 @@ export function SignIn() {
     setBusy(who);
     try {
       await enterDemo(who);
+      track('entered_demo', 'role', who);
       if (plan && who === 'owner') navigate(`/app/settings?plan=${encodeURIComponent(plan)}#billing`, { replace: true });
       else navigate('/', { replace: true });
     } catch (err) {
