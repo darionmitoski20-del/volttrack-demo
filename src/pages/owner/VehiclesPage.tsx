@@ -168,7 +168,7 @@ function VehicleDetail({ v, flags, services, issues, onEdit, onService, onCost, 
   return (
     <section className="rounded-2xl border border-navy-100 bg-white p-4 shadow-sm">
       <div className="flex flex-wrap items-center gap-3">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
           <p className="font-semibold text-ink">{v.name}{v.make_model ? ` · ${v.make_model}` : ''}{v.year ? ` ${v.year}` : ''}</p>
           <p className="text-xs text-ink-muted">{v.plate ? `Plate ${v.plate} · ` : ''}driver {v.driver?.full_name ?? '—'}</p>
         </div>
@@ -184,7 +184,7 @@ function VehicleDetail({ v, flags, services, issues, onEdit, onService, onCost, 
         <Kv l="Registration" n={fmtDate(v.reg_expires)} />
         <Kv l="Insurance" n={fmtDate(v.ins_expires)} />
       </div>
-      <div className="mt-3 flex gap-1 overflow-x-auto border-b border-navy-100">
+      <div className="mt-3 flex gap-1 overflow-x-auto [scrollbar-width:none] border-b border-navy-100">
         {tabs.map(([k, l]) => (
           <button key={k} type="button" onClick={() => setTab(k)} className={`whitespace-nowrap border-b-2 px-3 py-2 text-sm font-semibold ${tab === k ? 'border-volt-500 text-ink' : 'border-transparent text-ink-muted'}`}>{l}</button>
         ))}

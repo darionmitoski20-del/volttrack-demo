@@ -101,7 +101,7 @@ export function AskVoltPage() {
   );
 
   return (
-    <div className="-mb-6 flex h-[calc(100dvh-11rem)] overflow-hidden rounded-2xl border border-navy-100 bg-white lg:mb-0 lg:h-[calc(100dvh-7.5rem)]">
+    <div className="-mb-6 flex h-[calc(100dvh-11rem-env(safe-area-inset-bottom))] overflow-hidden rounded-2xl border border-navy-100 bg-white lg:mb-0 lg:h-[calc(100dvh-7.5rem)]">
       <aside className="hidden w-64 shrink-0 flex-col border-r border-navy-100 bg-white lg:flex">{list}</aside>
 
       {showList && (
@@ -148,8 +148,8 @@ export function AskVoltPage() {
                 value={text}
                 onChange={(e) => { setText(e.target.value); if (!e.target.value) setVoiceAsked(false); }}
                 onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(); } }}
-                placeholder={listening ? 'Listening…' : 'Ask anything about your work…'}
-                className="max-h-36 min-h-[40px] flex-1 resize-none border-0 bg-transparent px-1 py-2 text-[15px] focus:outline-none focus:ring-0"
+                placeholder={listening ? 'Listening…' : 'Ask anything…'}
+                className="max-h-36 min-h-[40px] min-w-0 flex-1 resize-none border-0 bg-transparent px-1 py-2 text-[15px] focus:outline-none focus:ring-0"
               />
               <button type="button" onClick={mic} aria-label="Speak" className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl border ${listening ? 'border-red-200 bg-red-50 text-red-600' : 'border-navy-100 text-ink-muted hover:bg-navy-50'}`}><Mic className="h-5 w-5" /></button>
               <button type="button" onClick={() => void send()} disabled={ask.isPending || (!text.trim() && !photo)} aria-label="Send" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-volt-500 text-navy-900 disabled:opacity-40"><ArrowUp className="h-5 w-5" strokeWidth={2.5} /></button>

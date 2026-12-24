@@ -1,3 +1,4 @@
+import { formatMoney } from '@/lib/money';
 import { useState, useMemo } from 'react';
 import { Plus, Trash2, Download, Image as ImageIcon, ChevronDown, FileText } from 'lucide-react';
 import { formatDate } from '@/lib/datetime';
@@ -90,7 +91,7 @@ export function MaterialsPage() {
         <Card>
           <CardBody>
             <p className="text-xs uppercase tracking-wide text-ink-subtle">Total Cost</p>
-            <p className="mt-2 text-2xl font-semibold text-ink">${totalCost.toFixed(2)}</p>
+            <p className="mt-2 text-2xl font-semibold text-ink">{formatMoney(totalCost)}</p>
           </CardBody>
         </Card>
         <Card>
@@ -150,7 +151,7 @@ export function MaterialsPage() {
                       <p className="text-sm text-ink-muted">{site.material_count} materials</p>
                     </div>
                     <span className="flex items-center gap-3">
-                      <span className="text-xl font-semibold text-ink">${site.total_cost.toFixed(2)}</span>
+                      <span className="text-xl font-semibold text-ink">{formatMoney(site.total_cost)}</span>
                       <ChevronDown className={`h-5 w-5 text-ink-muted transition-transform ${isOpen ? 'rotate-180' : ''}`} />
                     </span>
                   </button>
@@ -284,7 +285,7 @@ export function MaterialsPage() {
       {/* Mobile FAB Button */}
       <button
         onClick={() => setAddModalOpen(true)}
-        className="fixed bottom-20 right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-volt-500 shadow-lg hover:bg-volt-600 active:scale-95 transition-all lg:hidden"
+        className="fixed bottom-[calc(80px+env(safe-area-inset-bottom))] right-4 z-20 flex h-14 w-14 items-center justify-center rounded-full bg-volt-500 shadow-lg hover:bg-volt-600 active:scale-95 transition-all lg:hidden"
         aria-label="Add material"
       >
         <Plus className="h-6 w-6 text-navy-900" strokeWidth={2.5} />
@@ -348,7 +349,7 @@ function SiteMaterials({ items, timezone, onPhoto, onDelete }: {
                   </button>
                 )}
               </div>
-              <p className="shrink-0 text-lg font-semibold text-ink">${total.toFixed(2)}</p>
+              <p className="shrink-0 text-lg font-semibold text-ink">{formatMoney(total)}</p>
             </div>
             <div className="divide-y divide-navy-100 border-t border-navy-100">
               {g.rows.map((m) => (

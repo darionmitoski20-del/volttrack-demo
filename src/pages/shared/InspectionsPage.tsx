@@ -181,7 +181,7 @@ function InspectionCard({ r, today, isOwner, me, names, onResult, onEdit, onDele
           {isOwner && (
             r.status === 'scheduled' ? (
               <div className="flex flex-wrap items-center gap-2 pt-2">
-                <span className="text-xs text-ink-muted">Result:</span>
+                <span className="w-full text-xs text-ink-muted sm:w-auto">Result:</span>
                 <Button size="sm" variant="success" icon={<Check className="h-4 w-4" />} onClick={() => onResult('passed')}>Passed</Button>
                 <Button size="sm" variant="danger" icon={<X className="h-4 w-4" />} onClick={() => onResult('failed')}>Failed</Button>
                 <Button size="sm" variant="secondary" onClick={() => onResult('partial')}>Partial</Button>

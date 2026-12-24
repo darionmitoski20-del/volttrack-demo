@@ -202,7 +202,7 @@ export function MyTimeEntriesPage() {
       />
 
       {/* Quick chips */}
-      <div className="mb-4 flex gap-1.5 overflow-x-auto pb-1">
+      <div className="mb-4 flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]">
         {CHIPS.map((c) => (
           <button
             key={c.key}

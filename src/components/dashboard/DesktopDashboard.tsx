@@ -225,7 +225,7 @@ export function DesktopDashboard(props: {
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <Kpi icon={Users} tint="bg-emerald-50 text-emerald-600" label="On the clock" value={String(onClock)} unit={`/ ${crewTotal}`}
           spark={upTo(d?.dayMinutes ?? [])} color="#10b981" to="/app/live-hours"
-          foot={<span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />{working} working · {onBreak} on break{missing > 0 ? ` · ${missing} open 12h+` : ''}</span>} />
+          foot={<span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />{missing > 0 ? `${working} working · ${missing} open 12h+` : `${working} working · ${onBreak} on break`}</span>} />
         <Kpi icon={Clock} tint="bg-blue-50 text-blue-600" label="Hours worked" value={props.loading ? '…' : hm(d?.weekMinutes ?? 0)}
           spark={upTo(cum(d?.dayMinutes ?? []))} color="#3b82f6" to="/app/timesheets?view=shifts" foot={(d?.weekMinutes ?? 0) > 0 ? <Trend pct={hoursPct} /> : <span>Week just started · last week {hm(d?.lastWeekMinutes ?? 0)}</span>} />
         <Kpi icon={DollarSign} tint="bg-violet-50 text-violet-600" label="Labor cost" value={props.loading ? '…' : usd(d?.laborWeek ?? 0)}

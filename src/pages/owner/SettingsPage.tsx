@@ -230,7 +230,7 @@ export function SettingsPage() {
 
             {/* ------------------------------------------------ save bar */}
             {(isDirty || saved) && (
-              <div className="sticky bottom-20 z-20 flex items-center justify-between gap-3 rounded-2xl bg-navy-800 px-4 py-3 text-white shadow-pop animate-slide-in lg:bottom-4">
+              <div className="sticky bottom-[calc(80px+env(safe-area-inset-bottom))] z-20 flex items-center justify-between gap-3 rounded-2xl bg-navy-800 px-4 py-3 text-white shadow-pop animate-slide-in lg:bottom-4">
                 {saved && !isDirty ? (
                   <span role="status" className="text-sm font-medium text-emerald-300">Changes saved.</span>
                 ) : (

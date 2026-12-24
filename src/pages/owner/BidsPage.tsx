@@ -81,7 +81,7 @@ export function BidsPage() {
         <StatCard label="Won this year" value={<>{stats.won} <span className="text-sm font-medium text-ink-muted">of {stats.decided}</span></>} icon={Trophy} tone="success" />
       </div>
 
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0" role="tablist" aria-label="Filter bids">
+      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0" role="tablist" aria-label="Filter bids">
         {(['all', ...BID_STATUSES.map((s) => s.id)] as ('all' | BidStatus)[]).map((s) => (
           <button
             key={s}

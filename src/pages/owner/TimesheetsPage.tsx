@@ -78,18 +78,21 @@ function WeeklyTimesheets({ switcher }: { switcher: React.ReactNode }) {
         title="Timesheets"
         subtitle="Review weekly hours and approve payroll."
         actions={
-          <div className="flex gap-2">
+          <div className="flex w-full gap-2 sm:w-auto">
             <Button
               variant="secondary"
+              className="flex-1 whitespace-nowrap px-3 sm:flex-none sm:px-4"
               icon={<Send className="h-4 w-4" />}
               loading={request.isPending}
               onClick={() => request.mutate(undefined)}
             >
-              Request submissions
+              <span className="sm:hidden">Request hours</span>
+              <span className="hidden sm:inline">Request submissions</span>
             </Button>
             {tab === 'submitted' && submitted.length > 0 ? (
               <Button
                 variant="success"
+                className="flex-1 whitespace-nowrap px-3 sm:flex-none sm:px-4"
                 icon={<CheckCheck className="h-4 w-4" />}
                 loading={review.isPending}
                 onClick={approveAll}
@@ -109,7 +112,7 @@ function WeeklyTimesheets({ switcher }: { switcher: React.ReactNode }) {
             key={t.key}
             onClick={() => setTab(t.key)}
             className={
-              'rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ' +
+              'whitespace-nowrap rounded-full px-2.5 py-1.5 text-sm font-medium sm:px-3.5 transition-colors ' +
               (tab === t.key ? 'bg-navy-900 text-white' : 'bg-white text-ink-muted hover:bg-navy-100')
             }
           >

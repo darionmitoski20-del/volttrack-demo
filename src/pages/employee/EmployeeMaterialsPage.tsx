@@ -167,7 +167,7 @@ export function EmployeeMaterialsPage() {
       {/* Mobile FAB Button */}
       <button
         onClick={() => setAddModalOpen(true)}
-        className="fixed bottom-20 right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-volt-500 shadow-lg hover:bg-volt-600 active:scale-95 transition-all lg:hidden"
+        className="fixed bottom-[calc(80px+env(safe-area-inset-bottom))] right-4 z-20 flex h-14 w-14 items-center justify-center rounded-full bg-volt-500 shadow-lg hover:bg-volt-600 active:scale-95 transition-all lg:hidden"
         aria-label="Add material"
       >
         <Plus className="h-6 w-6 text-navy-900" strokeWidth={2.5} />

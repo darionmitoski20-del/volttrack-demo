@@ -94,7 +94,7 @@ export function ChatPage() {
   };
 
   return (
-    <div className="flex h-[calc(100vh-8rem)] flex-col overflow-hidden rounded-2xl border border-navy-100 bg-white lg:flex-row">
+    <div className="flex h-[calc(100dvh-189px-env(safe-area-inset-bottom))] flex-col overflow-hidden rounded-2xl border border-navy-100 bg-white lg:h-[calc(100vh-8rem)] lg:flex-row">
       {/* Channel list — hidden on mobile when a channel is active */}
       <div
         className={`w-full shrink-0 border-b border-navy-100 lg:w-80 lg:border-b-0 lg:border-r ${
