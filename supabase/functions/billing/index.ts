@@ -23,13 +23,19 @@ const SB_URL = Deno.env.get('SUPABASE_URL')!;
 const SB_ANON = Deno.env.get('SUPABASE_ANON_KEY')!;
 const SB_SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const STRIPE_KEY = Deno.env.get('STRIPE_SECRET_KEY') ?? '';
-const TRIAL_DAYS = 30;
 
-// The packages. Prices in US cents, per month.
-const PLANS: Record<string, { name: string; price: number; reads: number }> = {
-  starter: { name: 'VoltTrack Starter', price: 4900, reads: 30 },
-  pro: { name: 'VoltTrack Pro', price: 7900, reads: 50 },
-  business: { name: 'VoltTrack Business', price: 14900, reads: 100 },
+// The packages. Prices in US cents, per month. A year costs 10 months.
+// Keep in step with src/components/settings/BillingCard.tsx and PLANS in the website's main.js.
+const PLANS: Record<string, { name: string; price: number; reads: number; workers: string }> = {
+  starter: { name: 'VoltTrack Starter', price: 9900, reads: 6, workers: 'up to 10 workers' },
+  pro: { name: 'VoltTrack Pro', price: 19900, reads: 15, workers: 'up to 25 workers' },
+  business: { name: 'VoltTrack Business', price: 39900, reads: 40, workers: 'unlimited workers' },
+};
+
+// First payment offer for a new company: half of the first month. On a yearly plan (10 months) that is 5%.
+const OFFER = {
+  month: { id: 'vt_month', name: 'Early access: first month 50% off', percent_off: '50' },
+  year: { id: 'vt_year', name: 'Early access: half a month off', percent_off: '5' },
 };
 
 function json(body: unknown, status = 200) {
@@ -48,6 +54,17 @@ async function stripe(path: string, params?: Record<string, string>, method = pa
   const out = await r.json();
   if (!r.ok) throw new Error(`Stripe: ${out?.error?.message ?? r.status}`);
   return out;
+}
+
+/** The offer's coupon id; creates the coupon the first time. */
+async function offerCoupon(interval: 'month' | 'year'): Promise<string> {
+  const o = OFFER[interval];
+  try {
+    await stripe(`coupons/${o.id}`);
+  } catch {
+    await stripe('coupons', { id: o.id, name: o.name, percent_off: o.percent_off, duration: 'once' });
+  }
+  return o.id;
 }
 
 const iso = (s?: number | null) => (s ? new Date(s * 1000).toISOString() : null);
@@ -75,6 +92,7 @@ Deno.serve(async (req) => {
     if (action === 'checkout') {
       const plan = PLANS[body.plan];
       if (!plan) return json({ error: 'Unknown plan' }, 400);
+      const interval = body.interval === 'year' ? 'year' : 'month';
       const back = typeof body.return_url === 'string' && /^https?:\/\//.test(body.return_url) ? body.return_url : null;
       if (!back) return json({ error: 'return_url is required' }, 400);
       const sep = back.includes('?') ? '&' : '?';
@@ -94,18 +112,18 @@ Deno.serve(async (req) => {
         'subscription_data[metadata][plan]': body.plan,
         'line_items[0][quantity]': '1',
         'line_items[0][price_data][currency]': 'usd',
-        'line_items[0][price_data][unit_amount]': String(plan.price),
-        'line_items[0][price_data][recurring][interval]': 'month',
+        'line_items[0][price_data][unit_amount]': String(interval === 'year' ? plan.price * 10 : plan.price),
+        'line_items[0][price_data][recurring][interval]': interval,
         'line_items[0][price_data][product_data][name]': plan.name,
-        'line_items[0][price_data][product_data][description]': `${plan.reads} AI plan reads per month, unlimited employees and job sites`,
+        'line_items[0][price_data][product_data][description]': `${plan.workers}, ${plan.reads} AI plan readings a month`,
         // Tax category: Software as a service, business use (needed when Stripe Tax is on).
         'line_items[0][price_data][product_data][tax_code]': 'txcd_10103001',
-        allow_promotion_codes: 'true',
         success_url: `${back}${sep}billing=success&session_id={CHECKOUT_SESSION_ID}`,
         cancel_url: `${back}${sep}billing=cancel`,
       };
-      // The 30-day free trial only for a company that never had a plan.
-      if (!billing) p['subscription_data[trial_period_days]'] = String(TRIAL_DAYS);
+      // First month 50% off, only for a company that never had a plan. (Stripe takes a discount or a promo code box, not both.)
+      if (!billing) p['discounts[0][coupon]'] = await offerCoupon(interval);
+      else p.allow_promotion_codes = 'true';
       if (billing?.stripe_customer_id) p.customer = billing.stripe_customer_id;
       else if (company?.email) p.customer_email = company.email;
       const session = await stripe('checkout/sessions', p);

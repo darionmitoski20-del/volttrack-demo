@@ -10,13 +10,15 @@ import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import type { CompanyBilling } from '@/lib/database.types';
 
+// Same packages as on the website (PLANS in volttrack-site/main.js) and in the billing edge function.
+// A year costs 10 months.
 export const PLANS = [
-  { id: 'starter', name: 'Starter', price: 49, reads: 30, note: 'For small crews' },
-  { id: 'pro', name: 'Pro', price: 79, reads: 50, note: 'Most popular' },
-  { id: 'business', name: 'Business', price: 149, reads: 100, note: 'For busy contractors' },
+  { id: 'starter', name: 'Starter', price: 99, reads: 6, note: 'For small shops', features: ['Up to 10 workers', '6 AI plan readings a month', '30 questions about plans', 'Clock in and out with location', 'Timesheets and job costs', 'Team chat'] },
+  { id: 'pro', name: 'Pro', price: 199, reads: 15, note: 'Most popular', features: ['Everything in Starter', 'Up to 25 workers', '15 AI plan readings a month', '100 questions about plans', 'Bids, inspections and reports', 'Receipts scanned by AI'] },
+  { id: 'business', name: 'Business', price: 399, reads: 40, note: 'For bigger shops', features: ['Everything in Pro', 'Unlimited workers', '40 AI plan readings a month', 'Unlimited questions about plans', 'Setup help with your first job', 'Monthly data backups'] },
 ] as const;
 
-const FEATURES = ['Unlimited employees & job sites', 'Hours, timesheets & reports', 'Plan Reader with AI reports', '30 days free, cancel any time'];
+const usd = (v: number) => `$${v.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(v) ? 0 : 2 })}`;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function callBilling(body: Record<string, unknown>): Promise<any> {
@@ -48,6 +50,7 @@ export function BillingCard() {
   const { showToast } = useToast();
   const [params, setParams] = useSearchParams();
   const [busy, setBusy] = useState<string | null>(null);
+  const [yearly, setYearly] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const wanted = params.get('plan');
 
@@ -106,7 +109,7 @@ export function BillingCard() {
   const buy = async (plan: string) => {
     setBusy(plan);
     try {
-      const { url } = await callBilling({ action: 'checkout', company_id: companyId, plan, return_url: returnUrl() });
+      const { url } = await callBilling({ action: 'checkout', company_id: companyId, plan, interval: yearly ? 'year' : 'month', return_url: returnUrl() });
       window.location.href = url;
     } catch (e) {
       showToast('Could not open payment', e instanceof Error ? e.message : String(e));
@@ -156,7 +159,7 @@ export function BillingCard() {
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-navy-50 px-4 py-3">
               <div>
                 <p className="font-semibold text-ink">
-                  {current.name} · ${current.price}/month{' '}
+                  {current.name}{' '}
                   <Badge tone={b.status === 'past_due' ? 'warning' : 'success'}>{b.status === 'trialing' ? 'free trial' : b.status.replace('_', ' ')}</Badge>
                 </p>
                 <p className="text-sm text-ink-muted">
@@ -171,7 +174,7 @@ export function BillingCard() {
             </div>
           ) : (
             <p className="text-sm text-ink-muted">
-              {b ? `Your plan is ${b.status}. Choose a plan to keep using AI plan reading.` : 'Pick a plan. The first 30 days are free — you can cancel before you pay anything.'}
+              {b ? `Your plan is ${b.status}. Choose a plan to keep using AI plan reading.` : 'Pick a plan. Your first month is 50% off. Cancel anytime.'}
             </p>
           )}
 
@@ -190,6 +193,16 @@ export function BillingCard() {
           </div>
 
           {!live && (
+            <div className="flex w-fit gap-1 rounded-xl bg-navy-50 p-1" role="group" aria-label="Billing period">
+              {[false, true].map((y) => (
+                <button key={String(y)} type="button" aria-pressed={yearly === y} onClick={() => setYearly(y)} className={`rounded-lg px-3 py-2 text-sm font-semibold ${yearly === y ? 'bg-white text-ink shadow-sm' : 'text-ink-muted'}`}>
+                  {y ? 'Yearly · 2 months free' : 'Monthly'}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {!live && (
             <div className="grid gap-3 sm:grid-cols-3">
               {PLANS.map((p) => {
                 const highlight = wanted ? wanted === p.id : p.id === 'pro';
@@ -197,15 +210,16 @@ export function BillingCard() {
                   <div key={p.id} className={`flex flex-col rounded-xl border p-4 ${highlight ? 'border-volt-500 ring-2 ring-volt-400/40' : 'border-navy-100'}`}>
                     <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">{p.note}</p>
                     <p className="mt-1 text-lg font-semibold text-ink">{p.name}</p>
-                    <p className="text-2xl font-bold text-ink">${p.price}<span className="text-sm font-normal text-ink-muted">/mo</span></p>
-                    <p className="mt-1 text-sm font-medium text-ink">{p.reads} AI plan reads / month</p>
+                    <p className="text-2xl font-bold text-ink">{usd(yearly ? Math.round((p.price * 10) / 12) : p.price)}<span className="text-sm font-normal text-ink-muted">/mo</span></p>
+                    <p className="mt-1 text-xs text-ink-muted">{yearly ? `Billed ${usd(p.price * 10)} a year.` : 'Billed monthly. Cancel anytime.'}</p>
+                    {!b && <p className="mt-1 text-xs font-semibold text-emerald-700">First month {usd(p.price / 2)}</p>}
                     <ul className="mt-3 flex-1 space-y-1">
-                      {FEATURES.map((f) => (
+                      {p.features.map((f) => (
                         <li key={f} className="flex gap-1.5 text-xs text-ink-muted"><Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />{f}</li>
                       ))}
                     </ul>
                     <Button className="mt-4 w-full" variant={highlight ? 'primary' : 'secondary'} loading={busy === p.id} disabled={!!busy && busy !== p.id} onClick={() => buy(p.id)}>
-                      Start free trial
+                      Choose {p.name}
                     </Button>
                   </div>
                 );
