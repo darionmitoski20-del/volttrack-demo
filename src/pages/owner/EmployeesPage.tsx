@@ -113,7 +113,7 @@ export function EmployeesPage() {
             aria-label="Filter by status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as 'all' | MemberStatus)}
-            className="w-auto"
+            className="w-auto min-w-0 flex-1 sm:flex-none"
           >
             <option value="all">All statuses</option>
             <option value="active">Active</option>
@@ -124,7 +124,7 @@ export function EmployeesPage() {
             aria-label="Filter by role"
             value={roleFilter}
             onChange={(e) => setRoleFilter(e.target.value as 'all' | Role)}
-            className="w-auto"
+            className="w-auto min-w-0 flex-1 sm:flex-none"
           >
             <option value="all">All roles</option>
             <option value="owner">Owners</option>

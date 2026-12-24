@@ -87,14 +87,14 @@ export function TopHeader() {
             onClick={() => setMenuOpen((v) => !v)}
             aria-haspopup="true"
             aria-expanded={menuOpen}
-            className="flex items-center gap-2 rounded-xl py-1 pl-1 pr-2 hover:bg-navy-100"
+            className="flex items-center gap-2 rounded-xl py-1 pl-1 pr-1 hover:bg-navy-100 min-[350px]:pr-2"
           >
             <Avatar name={name} url={profile?.avatar_url} id={profile?.id} size="sm" />
             <span className="hidden min-w-0 text-left lg:block">
               <span className="block max-w-36 truncate text-sm font-semibold leading-tight text-ink">{name}</span>
               <span className="block text-[11px] capitalize leading-tight text-ink-subtle">{role}</span>
             </span>
-            <ChevronDown className="h-4 w-4 text-ink-subtle" />
+            <ChevronDown className="hidden h-4 w-4 text-ink-subtle min-[350px]:block" />
           </button>
           {menuOpen && (
             <>

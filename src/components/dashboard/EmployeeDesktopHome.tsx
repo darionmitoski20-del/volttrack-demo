@@ -132,7 +132,7 @@ export function EmployeeDesktopHome(props: {
           <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-[26px]">Hi, {props.firstName}</h1>
           <p className="text-xs text-ink-muted sm:text-sm">{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: timezone })}</p>
         </div>
-        <Link to="/me/schedule" className="flex h-9 items-center gap-2 rounded-lg border border-navy-100 bg-white px-3 text-sm font-semibold text-ink hover:bg-navy-50">
+        <Link to="/me/schedule" className="shrink-0 whitespace-nowrap flex h-9 items-center gap-2 rounded-lg border border-navy-100 bg-white px-3 text-sm font-semibold text-ink hover:bg-navy-50">
           <CalendarClock className="h-4 w-4" /> My schedule
         </Link>
       </div>

@@ -184,7 +184,7 @@ export function SettingsPage() {
                   <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${autoOn ? 'left-6' : 'left-1'}`} />
                 </button>
                 <span className={autoOn ? '' : 'text-ink-subtle'}>Auto-submit every</span>
-                <div className={`flex items-center gap-2 ${autoOn ? '' : 'pointer-events-none opacity-50'}`}>
+                <div className={`flex flex-wrap items-center gap-2 ${autoOn ? '' : 'pointer-events-none opacity-50'}`}>
                   <Select aria-label="Day of week" className="w-auto" disabled={!autoOn} value={autoDay || '5'} onChange={(e) => setValue('auto_submit_day', e.target.value, { shouldDirty: true })}>
                     {WEEKDAYS.slice(1).map((day, i) => (
                       <option key={i + 1} value={i + 1}>{day}</option>

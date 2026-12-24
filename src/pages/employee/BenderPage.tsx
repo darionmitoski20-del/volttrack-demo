@@ -39,7 +39,7 @@ function pipePath(i: BendInput): string {
 }
 
 const pill = (on: boolean) =>
-  `h-10 rounded-lg border px-3 text-sm font-bold transition-colors ${on ? 'border-navy-900 bg-navy-900 text-white' : 'border-navy-200 bg-white text-ink hover:border-navy-400'}`;
+  `h-10 whitespace-nowrap rounded-lg border px-3 text-sm font-bold transition-colors ${on ? 'border-navy-900 bg-navy-900 text-white' : 'border-navy-200 bg-white text-ink hover:border-navy-400'}`;
 
 /** Conduit bending calculator for the crew, with "describe it in words" through AI. */
 export function BenderPage() {

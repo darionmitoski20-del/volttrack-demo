@@ -57,7 +57,7 @@ function Kpi({ icon: Icon, tint, label, value, unit, spark, color, foot, to }: {
           {value}
           {unit && <span className="ml-1 text-sm font-medium text-ink-subtle sm:text-lg">{unit}</span>}
         </p>
-        <Sparkline values={spark} color={color} />
+        <span className="hidden min-[350px]:block"><Sparkline values={spark} color={color} /></span>
       </div>
       <div className="mt-2.5 truncate text-[11px] text-ink-muted sm:text-xs">{foot}</div>
     </Link>
@@ -190,7 +190,7 @@ export function DesktopDashboard(props: {
           <p className="text-xs text-ink-muted sm:text-sm">{now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: timezone })}</p>
         </div>
         <div className="flex items-center gap-2">
-          <span className="flex h-9 items-center gap-2 rounded-lg border border-navy-100 bg-white px-3 text-sm font-medium text-ink">
+          <span className="hidden h-9 items-center gap-2 whitespace-nowrap rounded-lg border min-[350px]:flex border-navy-100 bg-white px-3 text-sm font-medium text-ink">
             <CalendarDays className="hidden h-4 w-4 text-ink-subtle sm:block" /> This week
           </span>
           <div className="relative">
