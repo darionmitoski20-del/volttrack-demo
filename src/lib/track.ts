@@ -1,9 +1,8 @@
-// Visit analytics for the demo (Microsoft Clarity), same project as the marketing website.
-// Nothing loads until the project ID is filled in, or when this browser opted out (?notrack=1).
-const ID: string = 'zxw70aag6e';
+// Visit analytics for the demo (Google Analytics 4), same measurement ID as the marketing website.
+// Nothing loads until the measurement ID (G-...) is filled in, or when this browser opted out (?notrack=1).
+const ID: string = '';
 
-type Clarity = ((...args: unknown[]) => void) & { q?: unknown[] };
-declare global { interface Window { clarity?: Clarity } }
+declare global { interface Window { dataLayer?: unknown[]; gtag?: (...args: unknown[]) => void } }
 
 const optedOut = () => {
   try {
@@ -16,15 +15,16 @@ const optedOut = () => {
 
 export function startTracking() {
   if (!ID || !import.meta.env.PROD || optedOut()) return;
-  if (!window.clarity) {
-    const c: Clarity = (...args) => { (c.q ??= []).push(args); };
-    window.clarity = c;
-  }
+  const layer = (window.dataLayer ??= []);
+  // Google's tag only understands the real `arguments` object, not an array.
+  // eslint-disable-next-line prefer-rest-params
+  window.gtag = function () { layer.push(arguments); };
+  window.gtag('js', new Date());
+  window.gtag('config', ID, { area: 'demo app' });
   const s = document.createElement('script');
   s.async = true;
-  s.src = `https://www.clarity.ms/tag/${ID}`;
+  s.src = `https://www.googletagmanager.com/gtag/js?id=${ID}`;
   document.head.appendChild(s);
-  window.clarity('set', 'area', 'demo app');
   // Name of the button or link that was pressed. Only its label, never what somebody typed.
   document.addEventListener('click', (e) => {
     const el = (e.target as Element | null)?.closest('button');
@@ -36,6 +36,5 @@ export function startTracking() {
 }
 
 export function track(event: string, key?: string, value?: string) {
-  if (key && value) window.clarity?.('set', key, value);
-  window.clarity?.('event', event);
+  window.gtag?.('event', event, { area: 'demo app', ...(key && value ? { [key]: value } : {}) });
 }
