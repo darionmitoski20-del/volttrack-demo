@@ -10,6 +10,7 @@ import { PageHeader, Avatar, TimesheetStatusBadge } from '@/components/ui/widget
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { QueryBoundary, EmptyState } from '@/components/ui/states';
+import { useToast } from '@/components/ui/Toast';
 import { ReviewTimesheetModal } from '@/components/forms/ReviewTimesheetModal';
 
 const TABS: { key: 'submitted' | 'all' | 'approved' | 'rejected'; label: string }[] = [
@@ -55,9 +56,19 @@ function WeeklyTimesheets({ switcher }: { switcher: React.ReactNode }) {
     [timesheets.data],
   );
 
+  const { showToast } = useToast();
+
+  // One failing timesheet should not stop the rest, and the owner should hear about it.
   const approveAll = async () => {
-    for (const t of submitted) {
-      await review.mutateAsync({ id: t.id, approve: true });
+    const results = await Promise.allSettled(
+      submitted.map((t) => review.mutateAsync({ id: t.id, approve: true })),
+    );
+    const failed = results.filter((r) => r.status === 'rejected').length;
+    if (failed > 0) {
+      showToast(
+        'Some timesheets were not approved',
+        `${failed} of ${submitted.length} could not be approved. Try again or open them one by one.`,
+      );
     }
   };
 
