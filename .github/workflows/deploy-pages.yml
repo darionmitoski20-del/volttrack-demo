@@ -30,8 +30,8 @@ jobs:
       - name: Build
         run: npx vite build
         env:
-          VITE_BASE_PATH: /volttrack-demo/
-          VITE_APP_URL: https://darionmitoski20-del.github.io/volttrack-demo
+          VITE_BASE_PATH: /
+          VITE_APP_URL: https://app.volttracking.app
           VITE_SUPABASE_URL: https://yifstssweklevbuvzdnc.supabase.co
           VITE_SUPABASE_ANON_KEY: sb_publishable_mhTge9b9KTtCFVtYOgCRhg_ssvlCmdg  # public browser key
 

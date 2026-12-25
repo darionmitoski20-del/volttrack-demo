@@ -11,7 +11,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 const ALLOWED = ['https://darionmitoski20-del.github.io', 'https://volttracking.app', 'https://www.volttracking.app', 'http://localhost:8811'];
 const TO = Deno.env.get('LEAD_TO') ?? 'contact@volttracking.app';
 const FROM = Deno.env.get('LEAD_FROM') ?? 'VoltTrack <contact@volttracking.app>';
-const DEMO = 'https://darionmitoski20-del.github.io/volttrack-demo/';
+const DEMO = 'https://app.volttracking.app/';
 
 function cors(origin: string | null) {
   return {

@@ -1,6 +1,6 @@
 # VoltTracking — public demo
 
-This is the demo copy of VoltTrack for prospective customers. Live: https://darionmitoski20-del.github.io/volttrack-demo
+This is the demo copy of VoltTrack for prospective customers. Live: https://app.volttracking.app
 
 - Own database (Supabase project `volttrack-demo`), separate from the main app.
 - All people, companies and job sites are made up. Everything is reset every morning at 11:30 UTC (`demo_reset()` in `supabase/migrations/0049_demo_reset.sql`).

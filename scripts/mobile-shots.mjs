@@ -2,7 +2,7 @@
 import { chromium, devices } from 'playwright';
 import { mkdirSync, writeFileSync } from 'fs';
 
-const BASE = process.env.BASE ?? 'https://darionmitoski20-del.github.io/volttrack-demo';
+const BASE = process.env.BASE ?? 'https://app.volttracking.app';
 const SITE = process.env.SITE ?? '55e79c06-d59f-4118-a1cc-c5851b47c91f';
 const sizes = [
   { name: 'iphone14', ...devices['iPhone 14'] },

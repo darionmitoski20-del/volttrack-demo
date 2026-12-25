@@ -16,7 +16,7 @@ jobs:
       - run: npm i --no-save playwright@1 && npx playwright install --with-deps chromium
       - run: node scripts/mobile-shots.mjs
         env:
-          BASE: ${{ vars.SHOTS_BASE || 'https://darionmitoski20-del.github.io/volttrack-demo' }}
+          BASE: ${{ vars.SHOTS_BASE || 'https://app.volttracking.app' }}
       - name: Push screenshots to the shots-out branch
         if: always()
         run: |
