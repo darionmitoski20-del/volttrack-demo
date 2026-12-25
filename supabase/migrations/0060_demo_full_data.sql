@@ -4,6 +4,7 @@
 --   demo_fill_employee()  hours, timesheets, materials, van and schedule for a visitor who opens the Employee side
 --   demo_refresh_shifts() keeps "on the clock now" believable at any time of the day
 -- Everything here is made up. Runs at the end of demo_reset().
+-- This file only adds to the demo that is there now; the next nightly reset rebuilds it all.
 -- ============================================================================
 
 -- One worker, one week of finished shifts (weekdays before p_until) + the timesheet.
@@ -190,8 +191,6 @@ begin
   insert into chat_messages (channel_id, sender_id, content, created_at) values
     (ch, crew[2], 'Inspector is coming for the ceiling, rooms 101 to 105 are ready.', now() - interval '26 hours'),
     (ch, crew[4], 'Panel LP-1 is labeled. Photos are in the job site.', now() - interval '3 hours');
-
-  delete from notifications where company_id = c;
 end $$;
 revoke all on function public.demo_fill() from public, anon, authenticated;
 
@@ -245,6 +244,7 @@ language plpgsql security definer set search_path = public, extensions as $$
 begin
   perform public.demo_reset_seeded();
   perform public.demo_fill();
+  delete from notifications where company_id = public.demo_company_id();
 end $$;
 revoke all on function public.demo_reset() from public, anon, authenticated;
 
@@ -266,4 +266,5 @@ exception when others then null;
 end $$;
 select cron.schedule('demo-refresh-shifts', '15 * * * *', 'select public.demo_refresh_shifts()');
 
-select public.demo_reset();
+select public.demo_fill();
+select public.demo_refresh_shifts();
