@@ -52,6 +52,21 @@ function thankYou(first: string) {
   return { text, html };
 }
 
+// People who ask for a website (volttracking.app/website) get their own message.
+function thankYouWebsite(first: string) {
+  const lines = [
+    first ? `Hi ${first},` : 'Hi,',
+    'Thanks for asking about a website for your company. We got your request and will contact you soon.',
+    'To get ready, you can reply to this email with your phone number, the towns you work in, your services and a few photos of your own jobs.',
+    `The package also includes VoltTrack, the app for your crew. You can try it here: ${DEMO}`,
+    'The VoltTrack team\ncontact@volttracking.app',
+  ];
+  return {
+    text: lines.join('\n\n'),
+    html: `<div style="max-width:560px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.6;color:#1b1e21">${lines.map((l) => `<p style="margin:0 0 16px">${esc(l).replace('\n', '<br>')}</p>`).join('')}</div>`,
+  };
+}
+
 async function send(key: string, body: Record<string, unknown>) {
   const r = await fetch('https://api.resend.com/emails', {
     method: 'POST',
@@ -94,6 +109,7 @@ Deno.serve(async (req) => {
 
   const { data: row } = await db.from('site_leads').insert({ ...lead, ip }).select('id').single();
 
+  const site = lead.source === 'website-package';
   const rows: [string, string][] = [
     ['Name', lead.name], ['Email', lead.email], ['Company', lead.company], ['Phone', lead.phone],
     ['Electricians', lead.crew], ['Plan', lead.plan || 'Not sure yet'], ['Form', lead.source],
@@ -101,12 +117,13 @@ Deno.serve(async (req) => {
   try {
     await send(key, {
       from: FROM, to: [TO], reply_to: lead.email,
-      subject: `New VoltTrack early access: ${lead.name}${lead.company ? ` (${lead.company})` : ''}`,
+      subject: `${site ? 'New website request' : 'New VoltTrack early access'}: ${lead.name}${lead.company ? ` (${lead.company})` : ''}`,
       text: rows.map(([k, v]) => `${k}: ${v || '-'}`).join('\n'),
       html: `<table cellpadding="8" style="font-family:Arial,sans-serif;font-size:15px;border-collapse:collapse">${rows.map(([k, v]) => `<tr><td style="color:#666;border-bottom:1px solid #eee">${k}</td><td style="border-bottom:1px solid #eee"><b>${esc(v || '-')}</b></td></tr>`).join('')}</table>`,
     });
-    const t = thankYou(lead.name.split(' ')[0] ?? '');
-    await send(key, { from: FROM, to: [lead.email], reply_to: TO, subject: "You're on the VoltTrack early access list", text: t.text, html: t.html });
+    const first = lead.name.split(' ')[0] ?? '';
+    const t = site ? thankYouWebsite(first) : thankYou(first);
+    await send(key, { from: FROM, to: [lead.email], reply_to: TO, subject: site ? 'We got your website request' : "You're on the VoltTrack early access list", text: t.text, html: t.html });
     if (row?.id) await db.from('site_leads').update({ emailed: true }).eq('id', row.id);
     return json({ ok: true });
   } catch (e) {
