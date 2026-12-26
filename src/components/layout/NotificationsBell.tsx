@@ -86,6 +86,7 @@ export function NotificationsBell() {
                     onClick={() => {
                       if (!n.is_read) markRead.mutate({ id: n.id });
                       if (n.type.startsWith('timesheet_') || n.type === 'reminder_sent') { setOpen(false); navigate(isOwner ? '/app/timesheets' : '/me/timesheets'); }
+                      if (n.type === 'inspection_reminder') { setOpen(false); navigate(isOwner ? '/app/inspections' : '/me/inspections'); }
                     }}
                     className={cn(
                       'flex w-full flex-col items-start gap-0.5 border-b border-navy-50 px-4 py-3 text-left last:border-0 hover:bg-navy-50',

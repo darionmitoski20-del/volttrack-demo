@@ -64,7 +64,7 @@ export function InspectionsPage() {
     <div className="max-w-4xl pb-24">
       <PageHeader
         title="Inspections"
-        subtitle={isOwner ? 'Plan and record the inspections of every job site.' : 'Upcoming and past inspections of the job sites.'}
+        subtitle={isOwner ? 'You and your crew get a reminder 3 days and 1 day before, by email and on the phone.' : 'You get a reminder 3 days and 1 day before.'}
         actions={isOwner && (
           <Button variant="primary" size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => setEditing('new')}>
             Add inspection

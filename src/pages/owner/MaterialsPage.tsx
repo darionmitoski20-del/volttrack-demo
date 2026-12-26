@@ -5,6 +5,7 @@ import { formatDate } from '@/lib/datetime';
 import { useCompanyContext } from '@/hooks/useCompanyContext';
 import { useMaterials, useMaterialCostsByJobSite, useDeleteMaterial } from '@/hooks/useMaterials';
 import { useJobSiteOptions } from '@/hooks/useJobSites';
+import { useBidsEnabled } from '@/hooks/useCompany';
 import { PageHeader, Avatar } from '@/components/ui/widgets';
 import { Card, CardBody } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -29,12 +30,14 @@ export function MaterialsPage() {
   const realSiteIds = useMemo(() => new Set((siteOptions.data ?? []).map((s) => s.id)), [siteOptions.data]);
   const isBid = (id: string) => !!siteOptions.data && !realSiteIds.has(id);
   const [siteKind, setSiteKind] = useState<'all' | 'sites' | 'bids'>('all');
-  const allCostRows = costsRaw.data ?? [];
+  const bidsEnabled = useBidsEnabled();
+  const costRows = bidsEnabled ? costsRaw.data : costsRaw.data?.filter((r) => !isBid(r.job_site_id));
+  const allCostRows = costRows ?? [];
   const siteCount = allCostRows.filter((r) => !isBid(r.job_site_id)).length;
   const bidCount = allCostRows.length - siteCount;
   const costs = {
     ...costsRaw,
-    data: costsRaw.data?.filter((r) => (siteKind === 'all' ? true : siteKind === 'bids' ? isBid(r.job_site_id) : !isBid(r.job_site_id))),
+    data: costRows?.filter((r) => (siteKind === 'all' ? true : siteKind === 'bids' ? isBid(r.job_site_id) : !isBid(r.job_site_id))),
   };
   const deleteMaterial = useDeleteMaterial();
 

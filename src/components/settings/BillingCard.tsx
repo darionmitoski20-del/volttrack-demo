@@ -14,8 +14,8 @@ import type { CompanyBilling } from '@/lib/database.types';
 // A year costs 10 months.
 export const PLANS = [
   { id: 'starter', name: 'Starter', price: 99, reads: 6, note: 'For small shops', features: ['Up to 10 workers', '6 AI plan readings a month', '30 questions about plans', 'Clock in and out with location', 'Timesheets and job costs', 'Team chat'] },
-  { id: 'pro', name: 'Pro', price: 199, reads: 15, note: 'Most popular', features: ['Everything in Starter', 'Up to 25 workers', '15 AI plan readings a month', '100 questions about plans', 'Bids, inspections and reports', 'Receipts scanned by AI'] },
-  { id: 'business', name: 'Business', price: 399, reads: 40, note: 'For bigger shops', features: ['Everything in Pro', 'Unlimited workers', '40 AI plan readings a month', 'Unlimited questions about plans', 'Setup help with your first job', 'Monthly data backups'] },
+  { id: 'pro', name: 'Pro', price: 199, reads: 15, note: 'Most popular', features: ['Everything in Starter', 'Up to 25 workers', '15 AI plan readings a month', '100 questions about plans', 'Inspections and reports', 'Receipts scanned by AI'] },
+  { id: 'business', name: 'Business', price: 399, reads: 40, note: 'For bigger shops', features: ['Everything in Pro', 'Bids: due dates, walkthroughs and amounts', 'Unlimited workers', '40 AI plan readings a month', 'Unlimited questions about plans', 'Setup help with your first job', 'Monthly data backups'] },
 ] as const;
 
 const usd = (v: number) => `$${v.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(v) ? 0 : 2 })}`;

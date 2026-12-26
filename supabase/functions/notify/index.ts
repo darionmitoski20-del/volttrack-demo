@@ -2,7 +2,7 @@
 //
 //   { action: 'key' }                    -> { key }  public push key, used by the app to turn on phone alerts
 //   { action: 'deliver', id, secret }    called by the database trigger (migration 0062) for every new notification
-//   { action: 'sample', secret }         sends the reminder email to our own mailbox, to see how it looks
+//   { action: 'sample', secret }         sends the hours reminder to our own mailbox, to see how it looks (kind: 'inspection' for the other one)
 //
 // Secrets: RESEND_API_KEY (already set for the website forms). The push keys make themselves on first use
 // and stay in the database, readable only by this function.
@@ -45,6 +45,7 @@ async function config(): Promise<{ secret: string; keys: Keys }> {
 /** Where a tap leads, and the words on the email button. */
 function target(type: string, owner: boolean): { path: string; button: string } {
   if (type === 'timesheet_reminder') return { path: '/me/timesheets', button: 'Submit my hours' };
+  if (type === 'inspection_reminder') return { path: owner ? '/app/inspections' : '/me/inspections', button: 'Open inspections' };
   if (type.startsWith('timesheet_') || type === 'reminder_sent') return owner ? { path: '/app/timesheets', button: 'Open timesheets' } : { path: '/me/timesheets', button: 'Open my timesheets' };
   return { path: owner ? '/app' : '/me', button: 'Open VoltTracking' };
 }
@@ -107,8 +108,10 @@ export async function handler(req: Request): Promise<Response> {
     if (body.action === 'key') return json({ key: keys.public });
     if (!secret || body.secret !== secret) return json({ error: 'Not allowed' }, 403);
     if (body.action === 'sample') {
-      const n = { title: 'Submit your hours', message: 'Your hours for Dec 21-27 are not submitted yet. 38h 30m recorded so far. Check them and tap Submit.' };
-      return json({ mailed: await sendEmail(OUR_MAILBOX, 'Demo Electric Co', n, target('timesheet_reminder', false)) });
+      const [type, n] = body.kind === 'inspection'
+        ? ['inspection_reminder', { title: 'Inspection tomorrow: Rough-in', message: 'Westfield Elementary, Tue, Dec 29 at 9:00 AM. Inspector: J. Smith. Make sure everything is ready.' }] as const
+        : ['timesheet_reminder', { title: 'Submit your hours', message: 'Your hours for Dec 21-27 are not submitted yet. 38h 30m recorded so far. Check them and tap Submit.' }] as const;
+      return json({ mailed: await sendEmail(OUR_MAILBOX, 'Demo Electric Co', n, target(type, false)) });
     }
     if (body.action !== 'deliver' || typeof body.id !== 'string') return json({ error: 'Unknown action' }, 400);
 

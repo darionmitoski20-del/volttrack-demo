@@ -484,6 +484,16 @@ function installSummary(result: any, cap = 2500): string {
   return [...rows, ...notes].join('\n').slice(0, cap);
 }
 
+/** Bids comes only with the Business plan, and the owner can turn it off in Settings. */
+// deno-lint-ignore no-explicit-any
+async function bidsIncluded(admin: any, companyId: string): Promise<boolean> {
+  const [{ data: b }, { data: c }] = await Promise.all([
+    admin.from('company_billing').select('plan, status').eq('company_id', companyId).maybeSingle(),
+    admin.from('companies').select('bids_enabled').eq('id', companyId).maybeSingle(),
+  ]);
+  return b?.plan === 'business' && ['active', 'trialing', 'past_due'].includes(b.status) && c?.bids_enabled !== false;
+}
+
 // deno-lint-ignore no-explicit-any
 async function askContext(admin: any, companyId: string, userId: string, isOwner: boolean, tz: string): Promise<string> {
   const now = Date.now();
@@ -621,17 +631,18 @@ async function askContext(admin: any, companyId: string, userId: string, isOwner
     }
   }
 
-  // ---- owner only: bids, timesheets, vehicles
+  // ---- owner only: bids (Business plan), timesheets, vehicles
   if (isOwner) {
+    const hasBids = await bidsIncluded(admin, companyId);
     const [{ data: bids }, { data: ts }, { data: vans }, { data: vIssues }] = await Promise.all([
       admin.from('bids').select('job_site_id, gc_name, status, due_at, walkthrough_at, amount').eq('company_id', companyId).in('status', ['invited', 'estimating', 'submitted']).limit(40),
       admin.from('timesheets').select('employee_id, week_start, status').eq('company_id', companyId).eq('status', 'submitted').limit(40),
       admin.from('vehicles').select('id, name, plate, driver_id, reg_expires, ins_expires, insp_expires').eq('company_id', companyId),
       admin.from('vehicle_issues').select('vehicle_id, note, created_at').eq('company_id', companyId).eq('status', 'open'),
     ]);
-    out.push('\nBIDS open:');
-    for (const b of bids ?? []) out.push(`- ${siteName.get(b.job_site_id)} · ${b.status}${b.gc_name ? ` · GC ${b.gc_name}` : ''}${b.due_at ? ` · due ${dayKey(new Date(b.due_at), tz)}` : ''}${b.walkthrough_at ? ` · walkthrough ${dayKey(new Date(b.walkthrough_at), tz)}` : ''}${b.amount ? ` · $${b.amount}` : ''}`);
-    if (!(bids ?? []).length) out.push('- none');
+    if (hasBids) out.push('\nBIDS open:');
+    for (const b of hasBids ? bids ?? [] : []) out.push(`- ${siteName.get(b.job_site_id)} · ${b.status}${b.gc_name ? ` · GC ${b.gc_name}` : ''}${b.due_at ? ` · due ${dayKey(new Date(b.due_at), tz)}` : ''}${b.walkthrough_at ? ` · walkthrough ${dayKey(new Date(b.walkthrough_at), tz)}` : ''}${b.amount ? ` · $${b.amount}` : ''}`);
+    if (hasBids && !(bids ?? []).length) out.push('- none');
     // deno-lint-ignore no-explicit-any
     out.push(`\nTIMESHEETS waiting for approval: ${(ts ?? []).map((t: any) => `${person.get(t.employee_id)} (week ${t.week_start})`).join(', ') || 'none'} · link /app/timesheets`);
     out.push('\nVEHICLES:');
@@ -650,9 +661,9 @@ async function askContext(admin: any, companyId: string, userId: string, isOwner
   return out.join('\n').slice(0, 40000);
 }
 
-function askSystem(isOwner: boolean, name: string, company: string, memory: string): string {
+function askSystem(isOwner: boolean, name: string, company: string, memory: string, hasBids: boolean): string {
   const links = isOwner
-    ? '/app (dashboard), /app/timesheets, /app/live-hours, /app/job-sites, /app/job-sites/{id} (use the link given in DATA), /app/inspections, /app/bids, /app/materials, /app/vehicles, /app/employees, /app/reports'
+    ? `/app (dashboard), /app/timesheets, /app/live-hours, /app/job-sites, /app/job-sites/{id} (use the link given in DATA), /app/inspections, ${hasBids ? '/app/bids, ' : ''}/app/materials, /app/vehicles, /app/employees, /app/reports`
     : '/me (home), /me/timesheets, /me/job-sites, /me/inspections, /me/materials, /me/vehicle, /me/bender';
   return `You are Ask Volt, the assistant inside VoltTracking, an app for US electrical contractors.
 You are talking to ${name}, the ${isOwner ? 'OWNER' : 'an EMPLOYEE (electrician)'} of ${company}.
@@ -930,6 +941,7 @@ Deno.serve(async (req) => {
     // ---------------------------------------------------------------- bid invitation email -> bid fields
     if (action === 'parse_invite') {
       if (!isOwner) return json({ error: 'Only the owner can add bids' }, 403);
+      if (!(await bidsIncluded(admin, company_id))) return json({ error: 'Bids comes with the Business plan' }, 403);
       const text = String(body.text ?? '').trim().slice(0, 20000);
       if (text.length < 20) return json({ error: 'Paste the whole invitation email' }, 400);
       const today = String(body.today ?? new Date().toISOString()).slice(0, 30);
@@ -1033,7 +1045,7 @@ Deno.serve(async (req) => {
         admin.from('ai_memory').select('summary, pending').eq('user_id', uid).eq('company_id', company_id).maybeSingle(),
         askContext(admin, company_id, uid, isOwner, tz),
       ]);
-      const instructions = `${askSystem(isOwner, prof?.full_name ?? 'the user', comp?.name ?? 'the company', mem?.summary ?? '')}\nDATA (from VoltTracking, read-only):\n${data}`;
+      const instructions = `${askSystem(isOwner, prof?.full_name ?? 'the user', comp?.name ?? 'the company', mem?.summary ?? '', isOwner && (await bidsIncluded(admin, company_id)))}\nDATA (from VoltTracking, read-only):\n${data}`;
 
       // deno-lint-ignore no-explicit-any
       const input: any[] = (hist ?? []).reverse().map((m: { role: string; content: string; image_path: string | null }) => ({

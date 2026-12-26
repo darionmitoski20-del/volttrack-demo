@@ -89,11 +89,28 @@ export function useUploadCompanyLogo() {
   });
 }
 
-/** Is the Bids feature on for this company? On unless the owner turned it off in Settings. */
-export function useBidsEnabled(): boolean {
+/**
+ * Bids comes only with the Business plan. Companies on another plan (and the demo) do not see it anywhere.
+ * included = the plan has it. enabled = the plan has it and the owner did not turn it off in Settings.
+ */
+export function useBidsAccess(): { included: boolean; enabled: boolean; loading: boolean } {
+  const { companyId } = useCompanyContext();
   const company = useCompany();
-  return company.data?.bids_enabled !== false;
+  const plan = useQuery({
+    queryKey: ['billing-plan', companyId],
+    staleTime: 5 * 60_000,
+    queryFn: async (): Promise<string | null> => {
+      const { data, error } = await supabase.from('company_billing').select('plan, status').eq('company_id', companyId).maybeSingle();
+      if (error) throw error;
+      const b = data as { plan: string; status: string } | null;
+      return b && ['active', 'trialing', 'past_due'].includes(b.status) ? b.plan : null;
+    },
+  });
+  const included = plan.data === 'business';
+  return { included, enabled: included && company.data?.bids_enabled !== false, loading: plan.isLoading || company.isLoading };
 }
+
+export const useBidsEnabled = (): boolean => useBidsAccess().enabled;
 
 /** Owner turns the Bids feature on or off. */
 export function useSetBidsEnabled() {

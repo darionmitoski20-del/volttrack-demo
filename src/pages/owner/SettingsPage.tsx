@@ -6,7 +6,7 @@ import { Bell, Building2, CheckCircle2, Clock, Database, Download, FileStack, Ga
 import { errorMessage } from '@/lib/supabase';
 import { COMMON_TIMEZONES } from '@/lib/datetime';
 import { useAuth } from '@/features/auth/AuthProvider';
-import { useCompany, useUpdateCompany, useBidsEnabled, useSetBidsEnabled, useBenderEnabled, useSetBenderEnabled, useTimeMode, useSetTimeMode } from '@/hooks/useCompany';
+import { useCompany, useUpdateCompany, useBidsAccess, useSetBidsEnabled, useBenderEnabled, useSetBenderEnabled, useTimeMode, useSetTimeMode } from '@/hooks/useCompany';
 import { useRequestTimesheetSubmission } from '@/hooks/useTimesheets';
 import { useBackups, downloadBackup } from '@/hooks/useBackups';
 import { PageHeader } from '@/components/ui/widgets';
@@ -341,23 +341,25 @@ function TimeModeChoice() {
 
 function FeaturesGrid() {
   const company = useCompany();
-  const bidsEnabled = useBidsEnabled();
+  const bids = useBidsAccess();
   const setBids = useSetBidsEnabled();
   const benderEnabled = useBenderEnabled();
   const setBender = useSetBenderEnabled();
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-      <FeatureRow
-        id="bids-toggle-label"
-        icon={Gavel}
-        label="Bids"
-        description="Bids, walkthroughs, due dates"
-        enabled={bidsEnabled}
-        loading={company.isLoading}
-        setEnabled={setBids}
-        columnName="bids_enabled"
-        migrationHint="Run migration 0043 in Supabase, then try again."
-      />
+      {bids.included && (
+        <FeatureRow
+          id="bids-toggle-label"
+          icon={Gavel}
+          label="Bids"
+          description="Bids, walkthroughs, due dates"
+          enabled={bids.enabled}
+          loading={company.isLoading}
+          setEnabled={setBids}
+          columnName="bids_enabled"
+          migrationHint="Run migration 0043 in Supabase, then try again."
+        />
+      )}
       <FeatureRow
         id="bender-toggle-label"
         icon={Ruler}
