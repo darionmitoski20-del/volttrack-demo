@@ -8,6 +8,10 @@ import { useNotifications, useMarkNotificationRead } from '@/hooks/useNotificati
 import { useCompanyContext } from '@/hooks/useCompanyContext';
 import { usePushNotifications } from '@/hooks/usePushNotifications';
 
+// In the demo one visitor plays both sides: show each side only its own messages.
+const OWNER_ONLY = ['reminder_sent', 'timesheet_submitted'];
+const CREW_ONLY = ['timesheet_reminder', 'timesheet_approved', 'timesheet_rejected'];
+
 export function NotificationsBell() {
   const [open, setOpen] = useState(false);
   const [pushError, setPushError] = useState<string | null>(null);
@@ -17,7 +21,8 @@ export function NotificationsBell() {
   const notifications = useNotifications();
   const markRead = useMarkNotificationRead();
   const push = usePushNotifications();
-  const unread = notifications.data?.filter((n) => !n.is_read).length ?? 0;
+  const items = (notifications.data ?? []).filter((n) => !(isOwner ? CREW_ONLY : OWNER_ONLY).includes(n.type));
+  const unread = items.filter((n) => !n.is_read).length;
 
   return (
     <div className="relative">
@@ -74,8 +79,8 @@ export function NotificationsBell() {
               </p>
             )}
             <div className="max-h-96 overflow-y-auto scroll-touch">
-              {notifications.data && notifications.data.length > 0 ? (
-                notifications.data.map((n) => (
+              {items.length > 0 ? (
+                items.map((n) => (
                   <button
                     key={n.id}
                     onClick={() => {
