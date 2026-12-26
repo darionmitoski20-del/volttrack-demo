@@ -14,7 +14,7 @@ function Mark({ ok, label }: { ok: boolean; label: string }) {
 
 /** Shows the owner that the last reminder arrived, and who has submitted since. */
 export function LastReminder() {
-  const { timezone } = useCompanyContext();
+  const { timezone, userId } = useCompanyContext();
   const isDemo = !!useAuth().session?.user.is_anonymous;
   const rows = useLastReminder().data ?? [];
   if (rows.length === 0) return null;
@@ -24,7 +24,7 @@ export function LastReminder() {
       <ul className="max-h-72 divide-y divide-navy-50 overflow-y-auto">
         {rows.map((r) => (
           <li key={r.user_id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-3 py-2.5">
-            <span className="text-sm font-medium text-ink">{r.full_name || 'Crew member'}</span>
+            <span className="text-sm font-medium text-ink">{r.user_id === userId ? 'You, as Employee' : r.full_name || 'Crew member'}</span>
             <span className="flex flex-wrap gap-1.5">
               <Mark ok={r.emailed} label="Email" /><Mark ok={r.pushed} label="Phone" /><Mark ok={r.seen} label="Seen" /><Mark ok={r.submitted} label="Submitted" />
             </span>
