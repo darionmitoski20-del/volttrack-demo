@@ -6,7 +6,7 @@ import { Logo } from '@/components/layout/Logo';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { Input } from '@/components/ui/form';
+import { FormField, Input } from '@/components/ui/form';
 import { ConfirmDialog, Modal } from '@/components/ui/Modal';
 import { FullPageSpinner } from '@/components/ui/Spinner';
 import { ToastProvider, useToast } from '@/components/ui/Toast';
@@ -78,7 +78,7 @@ function Panel({ data, load, signOut }: { data: Overview; load: () => Promise<vo
       </header>
 
       <main className="mx-auto max-w-6xl space-y-6 px-4 pb-16 pt-5 lg:px-6 lg:pt-6">
-        {data.demo && <p className="rounded-xl bg-navy-100 px-4 py-3 text-sm text-navy-800">This is the demo. The companies are made up, no emails go out, and everything starts over each morning.</p>}
+        {data.demo && <p className="rounded-xl bg-navy-100 px-4 py-3 text-sm text-navy-800">This is the demo. The companies are made up, real requests from the website are not shown, no emails go out, and everything starts over each morning.</p>}
 
         <Card className="grid grid-cols-2 gap-y-5 p-5 sm:grid-cols-4">
           {([['On trial', count('trial')], ['Paying', count('paid')], ['Received this month', usd(data.month_income)], ['Monthly plans', usd(monthly)]] as const).map(([label, value]) => (
@@ -193,14 +193,11 @@ function RequestRow({ r, busy, approve, dismiss }: { r: TrialRequest; busy: bool
         <p className="font-medium text-ink">{r.company || r.name}</p>
         <p className="break-words text-sm text-ink-muted">{[r.name, r.email, r.phone].filter(Boolean).join(', ')}</p>
         <p className="text-sm text-ink-muted">{[r.crew && `${r.crew} electricians`, r.plan ? `${r.plan} plan` : 'no plan chosen', ago(r.created_at).toLowerCase()].filter(Boolean).join(', ')}</p>
-        {!r.can_approve && <p className="mt-1 text-sm text-orange-800">A real person. Approve them in the real version, not in the demo.</p>}
       </div>
-      {r.can_approve && (
-        <div className="flex gap-2">
-          <Button variant="secondary" disabled={busy} onClick={dismiss} icon={<X className="h-4 w-4" aria-hidden />}>Remove</Button>
-          <Button variant="primary" loading={busy} onClick={approve} icon={<Check className="h-4 w-4" aria-hidden />}>Approve</Button>
-        </div>
-      )}
+      <div className="flex gap-2">
+        <Button variant="secondary" disabled={busy} onClick={dismiss} icon={<X className="h-4 w-4" aria-hidden />}>Remove</Button>
+        <Button variant="primary" loading={busy} onClick={approve} icon={<Check className="h-4 w-4" aria-hidden />}>Approve</Button>
+      </div>
     </div>
   );
 }
@@ -222,19 +219,27 @@ function News({ events, demo, onClose }: { events: AdminEvent[]; demo: boolean; 
   );
 }
 
-function Door({ refused, error, signIn, signOut, email }: { refused: boolean; error: string | null; signIn: () => Promise<void>; signOut: () => Promise<void>; email?: string }) {
+function Door({ error, signIn }: { error: string | null; signIn: (user: string, password: string) => Promise<void> }) {
+  const [user, setUser] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    await signIn(user, password);
+    setBusy(false);
+  };
   return (
     <div className="flex min-h-screen flex-col bg-navy-900 px-5 py-6">
       <Logo />
       <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10">
-        <div className="rounded-2xl bg-white p-7 shadow-pop">
+        <form onSubmit={submit} className="space-y-4 rounded-2xl bg-white p-7 shadow-pop">
           <h1 className="text-2xl font-semibold text-ink">Admin</h1>
-          <p className="mt-2 text-ink-muted">{refused ? `${email ?? 'This account'} is not allowed here.` : 'Only for the owner of VoltTracking.'}</p>
-          {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-          <Button variant="primary" size="lg" fullWidth className="mt-6" onClick={() => void (refused ? signOut().then(signIn) : signIn())}>
-            {refused ? 'Use another Google account' : 'Sign in with Google'}
-          </Button>
-        </div>
+          <FormField label="User name" htmlFor="desk-user"><Input id="desk-user" autoComplete="username" autoCapitalize="none" autoCorrect="off" required value={user} onChange={(e) => setUser(e.target.value)} /></FormField>
+          <FormField label="Password" htmlFor="desk-pass"><Input id="desk-pass" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></FormField>
+          {error && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+          <Button type="submit" variant="primary" size="lg" fullWidth loading={busy}>Sign in</Button>
+        </form>
       </main>
     </div>
   );
@@ -252,7 +257,7 @@ export default function AdminPage() {
   }, []);
 
   if (session === undefined) return <FullPageSpinner />;
-  if (!session || refused) return <Door refused={refused && !!session} error={error} signIn={signIn} signOut={signOut} email={session?.user.email} />;
+  if (!session || refused) return <Door error={error} signIn={signIn} />;
   if (!data) {
     if (!error) return <FullPageSpinner />;
     return (

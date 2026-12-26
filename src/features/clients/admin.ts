@@ -1,11 +1,11 @@
 import { createClient, type Session } from '@supabase/supabase-js';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { errorMessage } from '@/lib/supabase';
 import { day, daysLeft, daysText } from './api';
 
 // A sign-in of its own: opening the admin panel must not sign this browser out of the app, and the other way round.
 export const adminDb = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_ANON_KEY, {
-  auth: { storageKey: 'volttrack-desk', flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+  auth: { storageKey: 'volttrack-desk', persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
 });
 
 export type Status = 'trial' | 'paid' | 'expired' | 'off';
@@ -15,7 +15,7 @@ export interface Client {
   ends_at: string | null; locks_at: string | null; trial_started_at: string | null; trial_days: number; paid_until: string | null; discount: number; next_amount: number;
   owner_token: string; crew_token: string; last_seen_at: string | null; created_at: string; workers: number; payments: Payment[];
 }
-export interface TrialRequest { id: string; created_at: string; name: string; email: string; company: string | null; phone: string | null; crew: string | null; plan: string | null; can_approve: boolean }
+export interface TrialRequest { id: string; created_at: string; name: string; email: string; company: string | null; phone: string | null; crew: string | null; plan: string | null }
 export interface AdminEvent { id: string; account_id: string | null; audience: 'admin' | 'client'; kind: string; title: string; message: string; read_at: string | null; created_at: string }
 export interface Overview { demo: boolean; clients: Client[]; requests: TrialRequest[]; events: AdminEvent[]; unread: number; month_income: number }
 
@@ -40,16 +40,22 @@ export function useDesk() {
   }, []);
 
   const userId = session?.user.id;
+  const turn = useRef(0);
   const load = useCallback(async () => {
-    if (!userId) return;
+    const mine = ++turn.current;   // an older answer must not replace a newer one (asked before / after the password)
+    const { data: s } = await adminDb.auth.getSession();
+    if (!s.session) return;
     try {
-      setData(await adminRpc<Overview>('admin_overview'));
+      const fresh = await adminRpc<Overview>('admin_overview');
+      if (mine !== turn.current) return;
+      setData(fresh);
       setRefused(false);
       setError(null);
     } catch (e) {
+      if (mine !== turn.current) return;
       if ((e as { code?: string }).code === '42501') { setRefused(true); setData(null); } else setError(errorMessage(e, 'Could not load. Check your connection.'));
     }
-  }, [userId]);
+  }, []);
 
   useEffect(() => {
     void load();
@@ -57,16 +63,29 @@ export function useDesk() {
     const t = setInterval(seen, 60_000);
     document.addEventListener('visibilitychange', seen);
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', seen); };
-  }, [load]);
+  }, [load, userId]);
 
-  const signIn = useCallback(async () => {
-    const { error: e } = await adminDb.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: window.location.origin + window.location.pathname, queryParams: { prompt: 'select_account' } },
-    });
-    if (e) setError(errorMessage(e));
+  /** The session itself is an empty, nameless one; the right password makes the server treat it as the administrator's. */
+  const signIn = useCallback(async (user: string, password: string) => {
+    setError(null);
+    try {
+      let { data: d } = await adminDb.auth.getUser();   // the demo removes old sessions each night
+      if (!d.user) {
+        await adminDb.auth.signOut({ scope: 'local' });
+        const res = await adminDb.auth.signInAnonymously();
+        if (res.error) throw res.error;
+        d = { user: res.data.user! };
+      }
+      if (!(await adminRpc<boolean>('admin_login', { p_user: user, p_password: password }))) { setError('Wrong user name or password.'); return; }
+      setSession((await adminDb.auth.getSession()).data.session);
+      await load();
+    } catch (e) { setError(errorMessage(e, 'Could not sign in.')); }
+  }, [load]);
+  const signOut = useCallback(async () => {
+    await adminRpc('admin_logout').catch(() => undefined);
+    await adminDb.auth.signOut({ scope: 'local' });
+    setData(null); setRefused(false); setError(null);
   }, []);
-  const signOut = useCallback(async () => { await adminDb.auth.signOut(); setData(null); setRefused(false); }, []);
 
   return { session, data, refused, error, load, signIn, signOut };
 }
