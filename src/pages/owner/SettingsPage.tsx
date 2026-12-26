@@ -16,10 +16,13 @@ import { FormField, Input, Select } from '@/components/ui/form';
 import { InfoTooltip } from '@/components/ui/Tooltip';
 import { SkeletonRows } from '@/components/ui/states';
 import { PlanAccountSection } from '@/components/settings/PlanAccountSection';
+import { LastReminder } from '@/components/settings/LastReminder';
+import { PhoneAlerts } from '@/components/PhoneAlerts';
 import { LogoUploader } from '@/components/settings/LogoUploader';
 
 const WEEKDAYS = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
+const hourLabel = (h: number) => `${h % 12 || 12}:00 ${h < 12 ? 'AM' : 'PM'}`;
 const PHONE_RE = /^[+()0-9\s-]{6,20}$/;
 
 const schema = z.object({
@@ -47,7 +50,7 @@ export function SettingsPage() {
   const requestSubmission = useRequestTimesheetSubmission();
   const [saved, setSaved] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const [reminderSent, setReminderSent] = useState(false);
+  const [reminded, setReminded] = useState<number | null>(null);
 
   const {
     register,
@@ -172,21 +175,21 @@ export function SettingsPage() {
               <TimeModeChoice />
             </Section>
 
-            <Section id="timesheets" icon={Send} title="Timesheets" tip="Automatically submits all draft timesheets on the chosen day and hour each week. A reminder is sent 24 hours before.">
+            <Section id="timesheets" icon={Send} title="Timesheets" tip="Sends the hours of everybody who worked, on the day and hour you choose. Crew who have not submitted get a reminder 24 hours before, by email and on their phone.">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-navy-50 p-3 text-sm text-ink">
                 <button
                   type="button"
                   role="switch"
                   aria-checked={autoOn}
                   aria-label="Auto-submit timesheets"
-                  onClick={() => setValue('auto_submit_day', autoOn ? '' : '5', { shouldDirty: true })}
+                  onClick={() => setValue('auto_submit_day', autoOn ? '' : '7', { shouldDirty: true })}
                   className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${autoOn ? 'bg-amber-500' : 'bg-navy-200'}`}
                 >
                   <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${autoOn ? 'left-6' : 'left-1'}`} />
                 </button>
                 <span className={autoOn ? '' : 'text-ink-subtle'}>Auto-submit every</span>
                 <div className={`flex flex-wrap items-center gap-2 ${autoOn ? '' : 'pointer-events-none opacity-50'}`}>
-                  <Select aria-label="Day of week" className="w-auto" disabled={!autoOn} value={autoDay || '5'} onChange={(e) => setValue('auto_submit_day', e.target.value, { shouldDirty: true })}>
+                  <Select aria-label="Day of week" className="w-auto" disabled={!autoOn} value={autoDay || '7'} onChange={(e) => setValue('auto_submit_day', e.target.value, { shouldDirty: true })}>
                     {WEEKDAYS.slice(1).map((day, i) => (
                       <option key={i + 1} value={i + 1}>{day}</option>
                     ))}
@@ -195,14 +198,23 @@ export function SettingsPage() {
                   <Select aria-label="Hour" className="w-auto" disabled={!autoOn} {...register('auto_submit_hour')}>
                     {HOURS.map((h) => (
                       <option key={h} value={h}>
-                        {h.toString().padStart(2, '0')}:00
+                        {hourLabel(h)}
                       </option>
                     ))}
                   </Select>
                 </div>
               </div>
+              {autoOn && (
+                <p className="mt-2 text-xs text-ink-muted">
+                  {Number(autoDay) <= 3
+                    ? `Every ${WEEKDAYS[Number(autoDay)]} it sends last week's hours (Monday to Sunday).`
+                    : Number(autoDay) === 7
+                      ? "Every Sunday it sends this week's hours (Monday to Sunday)."
+                      : `Every ${WEEKDAYS[Number(autoDay)]} it sends this week's hours so far. Work after that hour is not included. Sunday evening or Monday covers the full week.`}
+                </p>
+              )}
               <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-sm text-ink-muted">Need hours sooner? Remind everyone now.</p>
+                <p className="text-sm text-ink-muted">Need hours sooner? Remind everybody who has not submitted, by email and on their phone.</p>
                 <Button
                   type="button"
                   variant="secondary"
@@ -210,17 +222,23 @@ export function SettingsPage() {
                   icon={<Bell className="h-4 w-4" />}
                   loading={requestSubmission.isPending}
                   onClick={() => {
-                    setReminderSent(false);
-                    requestSubmission.mutate(undefined, { onSuccess: () => setReminderSent(true) });
+                    setReminded(null);
+                    requestSubmission.mutate(undefined, { onSuccess: (n) => setReminded(n) });
                   }}
                 >
                   Send reminder
                 </Button>
               </div>
-              {reminderSent && <p role="status" className="mt-2 text-xs font-medium text-emerald-600">Reminder sent to your team.</p>}
+              {reminded !== null && (
+                <p role="status" className="mt-2 text-xs font-medium text-emerald-600">
+                  {reminded === 0 ? 'Everybody has already submitted. Nothing to send.' : `Reminder sent to ${reminded} crew member${reminded === 1 ? '' : 's'}.`}
+                </p>
+              )}
               {requestSubmission.isError && (
                 <p role="alert" className="mt-2 text-xs font-medium text-red-600">{errorMessage(requestSubmission.error, 'Could not send reminder.')}</p>
               )}
+              <LastReminder />
+              <div className="mt-4"><PhoneAlerts variant="row" text="Know right away when reminders go out and hours come in." /></div>
             </Section>
 
             <Section id="features" icon={LayoutGrid} title="Features" tip="Turn off what your company does not use. It disappears from the menu and the dashboard. Nothing is deleted: turn it back on to see everything again.">

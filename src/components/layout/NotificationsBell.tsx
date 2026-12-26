@@ -1,15 +1,19 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Bell, BellRing, CheckCheck } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { errorMessage } from '@/lib/supabase';
 import { formatDateTime } from '@/lib/datetime';
 import { useNotifications, useMarkNotificationRead } from '@/hooks/useNotifications';
 import { useCompanyContext } from '@/hooks/useCompanyContext';
-import { pushSupported, usePushNotifications } from '@/hooks/usePushNotifications';
+import { usePushNotifications } from '@/hooks/usePushNotifications';
 
 export function NotificationsBell() {
   const [open, setOpen] = useState(false);
   const [pushError, setPushError] = useState<string | null>(null);
-  const { timezone } = useCompanyContext();
+  const { timezone, role } = useCompanyContext();
+  const isOwner = role === 'owner';
+  const navigate = useNavigate();
   const notifications = useNotifications();
   const markRead = useMarkNotificationRead();
   const push = usePushNotifications();
@@ -47,17 +51,22 @@ export function NotificationsBell() {
                 </button>
               )}
             </div>
-            {pushSupported && !push.loading && !push.subscribed && (
+            {push.state === 'off' && (
               <button
                 onClick={() => {
                   setPushError(null);
-                  push.subscribe().catch((e) => setPushError(e instanceof Error ? e.message : 'Could not enable notifications.'));
+                  push.subscribe().catch((e) => setPushError(errorMessage(e, 'Could not turn on alerts.')));
                 }}
-                className="flex w-full items-center gap-2.5 border-b border-navy-100 bg-volt-400/10 px-4 py-2.5 text-left text-xs font-medium text-ink hover:bg-volt-400/20"
+                className="flex w-full items-center gap-2.5 border-b border-navy-100 bg-volt-400/10 px-4 py-3 text-left text-xs font-medium text-ink hover:bg-volt-400/20"
               >
                 <BellRing className="h-4 w-4 shrink-0 text-navy-700" />
-                Enable push notifications for this device
+                Turn on alerts for this device
               </button>
+            )}
+            {push.state === 'install' && (
+              <p className="border-b border-navy-100 bg-volt-400/10 px-4 py-3 text-xs text-ink">
+                For alerts on iPhone: tap <b>Share</b> in Safari, then <b>Add to Home Screen</b>, and open the app from there.
+              </p>
             )}
             {pushError && (
               <p role="alert" className="border-b border-navy-100 px-4 py-2 text-xs text-red-600">
@@ -69,7 +78,10 @@ export function NotificationsBell() {
                 notifications.data.map((n) => (
                   <button
                     key={n.id}
-                    onClick={() => !n.is_read && markRead.mutate({ id: n.id })}
+                    onClick={() => {
+                      if (!n.is_read) markRead.mutate({ id: n.id });
+                      if (n.type.startsWith('timesheet_') || n.type === 'reminder_sent') { setOpen(false); navigate(isOwner ? '/app/timesheets' : '/me/timesheets'); }
+                    }}
                     className={cn(
                       'flex w-full flex-col items-start gap-0.5 border-b border-navy-50 px-4 py-3 text-left last:border-0 hover:bg-navy-50',
                       !n.is_read && 'bg-volt-400/5',

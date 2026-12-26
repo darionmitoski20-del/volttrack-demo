@@ -737,6 +737,11 @@ export interface Database {
     };
     Views: Record<string, never>;
     Functions: {
+      save_push_subscription: { Args: { p_endpoint: string; p_p256dh: string; p_auth: string; p_user_agent?: string | null }; Returns: undefined };
+      last_reminder: {
+        Args: { p_company: string };
+        Returns: { sent_at: string; user_id: string; full_name: string; emailed: boolean; pushed: boolean; seen: boolean; submitted: boolean }[];
+      };
       create_company_and_owner: {
         Args: { p_name: string; p_timezone?: string; p_address?: string | null; p_phone?: string | null };
         Returns: Company;

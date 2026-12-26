@@ -7,6 +7,7 @@ import { useActiveShift, useClockActions } from '@/hooks/useClock';
 import { useMyAssignedSites } from '@/hooks/useAssignments';
 import type { TimeEntryDetail } from '@/hooks/types';
 import type { JobSite } from '@/lib/database.types';
+import { PhoneAlerts } from '@/components/PhoneAlerts';
 import { JobSitesMap } from './JobSitesMap';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -136,6 +137,8 @@ export function EmployeeDesktopHome(props: {
           <CalendarClock className="h-4 w-4" /> My schedule
         </Link>
       </div>
+
+      <PhoneAlerts text="We remind you when your hours are not submitted yet, even when the app is closed." />
 
       <div className="grid grid-cols-1 gap-4 sm:gap-5 xl:grid-cols-2">
         <ShiftCard timezone={timezone} todayMinutes={props.todayMinutes} defaultSiteId={site?.id ?? null} mode={props.mode}

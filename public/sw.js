@@ -21,8 +21,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(title || 'VoltTracking', {
       body,
-      icon: new URL('volt.svg', self.registration.scope).href,
-      badge: new URL('volt.svg', self.registration.scope).href,
+      icon: new URL('icon-192.png', self.registration.scope).href,
+      badge: new URL('badge-96.png', self.registration.scope).href,
       data: { url: new URL((url || '/').replace(/^\//, ''), self.registration.scope).href },
     }),
   );

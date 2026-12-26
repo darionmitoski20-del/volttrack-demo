@@ -115,13 +115,34 @@ export function useSubmitTimesheet() {
 /** Owner-triggered "please submit your hours now" notification to all employees. */
 export function useRequestTimesheetSubmission() {
   const { companyId } = useCompanyContext();
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: async (message?: string) => {
-      const { error } = await supabase.rpc('request_timesheet_submission', {
+      const { data, error } = await supabase.rpc('request_timesheet_submission', {
         p_company: companyId,
         p_message: message ?? null,
       });
       if (error) throw error;
+      return data as unknown as number; // how many people were reminded
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['last-reminder'] });
+      void qc.invalidateQueries({ queryKey: ['notifications'] });
+    },
+  });
+}
+
+/** Who got the last reminder: by email, on the phone, seen, submitted. */
+export interface ReminderRow { sent_at: string; user_id: string; full_name: string; emailed: boolean; pushed: boolean; seen: boolean; submitted: boolean }
+export function useLastReminder() {
+  const { companyId } = useCompanyContext();
+  return useQuery({
+    queryKey: ['last-reminder', companyId],
+    refetchInterval: 20_000,
+    queryFn: async (): Promise<ReminderRow[]> => {
+      const { data, error } = await supabase.rpc('last_reminder', { p_company: companyId });
+      if (error) throw error;
+      return (data ?? []) as ReminderRow[];
     },
   });
 }
