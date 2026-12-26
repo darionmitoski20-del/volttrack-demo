@@ -3,6 +3,8 @@ import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { DEMO_ROLE_KEY, useAuth } from '@/features/auth/AuthProvider';
 import type { Role } from '@/lib/database.types';
 import { FullPageSpinner } from '@/components/ui/Spinner';
+import { LockedScreen } from '@/features/clients/LockedScreen';
+import { savedLink } from '@/features/clients/api';
 
 /** Requires an authenticated session. */
 export function ProtectedRoute() {
@@ -18,8 +20,9 @@ export function ProtectedRoute() {
  * are sent to create one (owner onboarding entry point).
  */
 export function RequireCompany() {
-  const { membership, loading, session } = useAuth();
+  const { membership, loading, session, access } = useAuth();
   if (loading) return <FullPageSpinner />;
+  if (access?.locked) return <LockedScreen access={access} />;
   if (!membership && session?.user.is_anonymous) return <DemoRejoin />;
   if (!membership) return <Navigate to="/create-company" replace />;
   return <Outlet />;
@@ -37,6 +40,8 @@ export function DemoRejoin() {
   useEffect(() => {
     if (started.current) return;
     started.current = true;
+    const link = savedLink();
+    if (link) { navigate(`/c/${link}`, { replace: true }); return; }  // a client company's phone
     let role: Role | null = null;
     try {
       const v = localStorage.getItem(DEMO_ROLE_KEY);

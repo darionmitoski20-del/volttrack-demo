@@ -8,7 +8,7 @@
  */
 
 export type Role = 'owner' | 'employee';
-export type MemberStatus = 'active' | 'inactive' | 'suspended' | 'removed';
+export type MemberStatus = 'active' | 'inactive' | 'suspended' | 'removed' | 'locked';
 export type InvitationStatus = 'pending' | 'accepted' | 'expired' | 'revoked';
 export type JobSiteStatus = 'planned' | 'active' | 'paused' | 'completed' | 'archived';
 export type TimeEntryStatus = 'active' | 'completed' | 'incomplete' | 'edited';

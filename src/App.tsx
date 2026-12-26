@@ -11,6 +11,8 @@ import { SignIn } from '@/pages/auth/SignIn';
 import { CreateCompany } from '@/pages/auth/CreateCompany';
 import { ResetPassword } from '@/pages/auth/ResetPassword';
 import { AcceptInvitation } from '@/pages/auth/AcceptInvitation';
+import { ClientEntry } from '@/pages/auth/ClientEntry';
+import { UnknownPath } from '@/features/clients/UnknownPath';
 
 // Owner pages
 import { OwnerDashboardPage } from '@/pages/owner/OwnerDashboardPage';
@@ -61,6 +63,7 @@ const router = createBrowserRouter([
   { path: '/create-company', element: <CreateCompany /> },
   { path: '/reset-password', element: <ResetPassword /> },
   { path: '/accept-invitation', element: <AcceptInvitation /> },
+  { path: '/c/:token', element: <ClientEntry /> },
 
   // Authenticated routes
   {
@@ -153,7 +156,7 @@ const router = createBrowserRouter([
   },
 
   // Catch-all
-  { path: '*', element: <Navigate to="/" replace /> },
+  { path: '*', element: <UnknownPath />, errorElement: <RouteError /> },
 ], {
   // Lets the app live under a sub-path such as /volttrack/ on GitHub Pages.
   basename: import.meta.env.BASE_URL.replace(/\/$/, '') || '/',

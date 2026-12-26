@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 import type { Company, CompanyMember, Profile, Role } from '@/lib/database.types';
+import { loadAccess, saveLink, type ClientAccess } from '@/features/clients/api';
 
 interface Membership {
   member: CompanyMember;
@@ -13,6 +14,8 @@ interface AuthState {
   profile: Profile | null;
   membership: Membership | null;
   role: Role | null;
+  /** Trial / paid / turned off, for a client company. null for everybody else. */
+  access: ClientAccess | null;
   loading: boolean;
 }
 
@@ -28,7 +31,9 @@ export const DEMO_ROLE_KEY = 'volttrack-demo-role';
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-async function loadContext(userId: string): Promise<Pick<AuthState, 'profile' | 'membership'>> {
+async function loadContext(userId: string): Promise<Pick<AuthState, 'profile' | 'membership' | 'access'>> {
+  // First: it also switches the company on or off when its date has passed.
+  const access = await loadAccess();
   const [{ data: profile }, { data: members }] = await Promise.all([
     supabase.from('profiles').select('*').eq('id', userId).maybeSingle(),
     supabase
@@ -45,7 +50,7 @@ async function loadContext(userId: string): Promise<Pick<AuthState, 'profile' | 
     ? { member: row, company: row.companies }
     : null;
 
-  return { profile: profile ?? null, membership };
+  return { profile: profile ?? null, membership, access };
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -54,6 +59,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     profile: null,
     membership: null,
     role: null,
+    access: null,
     loading: true,
   });
 
@@ -63,16 +69,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const applySession = useCallback(async (session: Session | null) => {
     const mine = ++seq.current;
     if (!session) {
-      setState({ session: null, profile: null, membership: null, role: null, loading: false });
+      setState({ session: null, profile: null, membership: null, role: null, access: null, loading: false });
       return;
     }
-    const { profile, membership } = await loadContext(session.user.id);
+    const { profile, membership, access } = await loadContext(session.user.id);
     if (mine !== seq.current) return;
     setState({
       session,
       profile,
       membership,
       role: membership?.member.role ?? null,
+      access,
       loading: false,
     });
   }, []);
@@ -114,13 +121,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { error } = await (supabase.rpc as any)('demo_join', { p_role: role });
     if (error) throw error;
+    saveLink(null);
     try { localStorage.setItem(DEMO_ROLE_KEY, role); } catch { /* storage off: fine */ }
     await applySession(data.session);
   }, [applySession]);
 
   const signOut = useCallback(async () => {
     await supabase.auth.signOut();
-    setState({ session: null, profile: null, membership: null, role: null, loading: false });
+    setState({ session: null, profile: null, membership: null, role: null, access: null, loading: false });
   }, []);
 
   const value = useMemo<AuthContextValue>(

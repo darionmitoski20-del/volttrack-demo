@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { Briefcase, HardHat } from 'lucide-react';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { errorMessage } from '@/lib/supabase';
 import { track } from '@/lib/track';
 import { Button } from '@/components/ui/Button';
+import { savedLink } from '@/features/clients/api';
 import { AuthLayout } from './AuthLayout';
 
 type Who = 'owner' | 'employee';
@@ -32,6 +33,9 @@ export function SignIn() {
       setBusy(null);
     }
   };
+
+  const link = savedLink();
+  if (link) return <Navigate to={`/c/${link}`} replace />;  // this phone belongs to a client company
 
   return (
     <AuthLayout title="Sign in" subtitle={plan ? 'Enter as Owner to start your plan.' : 'Choose how you want to enter.'}>

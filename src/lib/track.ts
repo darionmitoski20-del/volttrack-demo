@@ -15,6 +15,8 @@ const optedOut = () => {
 
 export function startTracking() {
   if (!ID || !import.meta.env.PROD || optedOut()) return;
+  // Only the app's own pages. A company's private link (/c/...) or any other path is never sent to Google.
+  if (!['', 'app', 'me', 'signin'].includes(location.pathname.split('/')[1] ?? '')) return;
   const layer = (window.dataLayer ??= []);
   // Google's tag only understands the real `arguments` object, not an array.
   // eslint-disable-next-line prefer-rest-params
