@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { CalendarCheck, Send, MapPin } from 'lucide-react';
 import { errorMessage } from '@/lib/supabase';
-import { formatWeekLabel, formatDuration, currentWeekStart, weekRange } from '@/lib/datetime';
+import { formatWeekLabel, formatDuration, currentWeekStart, weekRange, addDaysToKey } from '@/lib/datetime';
 import { useCompanyContext } from '@/hooks/useCompanyContext';
 import {
   useMyTimesheets,
@@ -25,7 +25,15 @@ export function MyTimesheetsPage() {
   const [submitWeek, setSubmitWeek] = useState<string | null>(null);
 
   const thisWeek = currentWeekStart(timezone);
-  const hasThisWeek = (timesheets.data ?? []).some((t) => t.week_start === thisWeek);
+  const thisSheet = (timesheets.data ?? []).find((t) => t.week_start === thisWeek);
+  const hasThisWeek = !!thisSheet;
+  const canSubmitThisWeek = !thisSheet || SUBMITTABLE.has(thisSheet.status);
+
+  // Hours of last week that never went to the manager.
+  const lastWeek = addDaysToKey(thisWeek, -7);
+  const lastSheet = (timesheets.data ?? []).find((t) => t.week_start === lastWeek);
+  const lastEntries = useWeekEntries(userId, lastWeek, weekRange(lastWeek).weekEnd);
+  const lastWeekOpen = !!timesheets.data && !lastSheet && (lastEntries.data ?? []).length > 0;
 
   return (
     <div>
@@ -33,11 +41,25 @@ export function MyTimesheetsPage() {
         title="My timesheets"
         subtitle="Submit your weekly hours for approval."
         actions={
-          <Button variant="primary" icon={<Send className="h-4 w-4" />} onClick={() => setSubmitWeek(thisWeek)}>
-            Submit this week
-          </Button>
+          canSubmitThisWeek && (
+            <Button variant={lastWeekOpen ? 'secondary' : 'primary'} icon={<Send className="h-4 w-4" />} onClick={() => setSubmitWeek(thisWeek)}>
+              Submit this week
+            </Button>
+          )
         }
       />
+
+      {lastWeekOpen && (
+        <div className="mb-3 flex flex-col gap-3 rounded-2xl border border-volt-500/50 bg-volt-400/10 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-sm font-semibold text-ink">Last week is not submitted yet</p>
+            <p className="text-xs text-ink-muted">{formatWeekLabel(lastWeek)}</p>
+          </div>
+          <Button variant="primary" icon={<Send className="h-4 w-4" />} onClick={() => setSubmitWeek(lastWeek)}>
+            Submit last week
+          </Button>
+        </div>
+      )}
 
       <QueryBoundary
         query={timesheets}
