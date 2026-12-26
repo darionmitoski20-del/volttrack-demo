@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { UserPlus, Users, RefreshCw, X } from 'lucide-react';
+import { UserPlus, Users, RefreshCw, Trash2, X } from 'lucide-react';
 import { formatDuration } from '@/lib/datetime';
 import type { MemberStatus, Role } from '@/lib/database.types';
 import {
@@ -24,6 +24,7 @@ import { CopyButton } from '@/components/ui/CopyButton';
 import { ConfirmDialog } from '@/components/ui/Modal';
 import { InviteEmployeeModal } from '@/components/forms/InviteEmployeeModal';
 import { SetRateModal } from '@/components/forms/SetRateModal';
+import { DeleteCrewDialog, type CrewToDelete } from '@/components/forms/DeleteCrewDialog';
 import { useEmployeeRates } from '@/hooks/useRates';
 
 export function EmployeesPage() {
@@ -39,6 +40,7 @@ export function EmployeesPage() {
   const [roleFilter, setRoleFilter] = useState<'all' | Role>('all');
   const [inviteOpen, setInviteOpen] = useState(false);
   const [confirmDeactivate, setConfirmDeactivate] = useState<{ id: string; name: string } | null>(null);
+  const [toDelete, setToDelete] = useState<CrewToDelete | null>(null);
   const [rateMember, setRateMember] = useState<{ id: string; name: string; userId: string } | null>(null);
   const rates = useEmployeeRates();
 
@@ -200,7 +202,12 @@ export function EmployeesPage() {
                       )}
                     </td>
                     <td className="px-4 py-3 text-right">
-                      {m.role === 'employee' && <StatusAction member={m} onDeactivate={setConfirmDeactivate} onSet={setStatus.mutate} />}
+                      {m.role === 'employee' && (
+                        <div className="flex items-center justify-end gap-1">
+                          <StatusAction member={m} onDeactivate={setConfirmDeactivate} onSet={setStatus.mutate} />
+                          <DeleteButton name={m.profile.full_name} onClick={() => setToDelete({ id: m.id, name: m.profile.full_name })} />
+                        </div>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -231,7 +238,10 @@ export function EmployeesPage() {
                           ? `$${rates.data.get(m.user_id)}/h`
                           : 'Set rate'}
                       </button>
-                      <StatusAction member={m} onDeactivate={setConfirmDeactivate} onSet={setStatus.mutate} />
+                      <div className="flex items-center gap-1">
+                        <StatusAction member={m} onDeactivate={setConfirmDeactivate} onSet={setStatus.mutate} />
+                        <DeleteButton name={m.profile.full_name} onClick={() => setToDelete({ id: m.id, name: m.profile.full_name })} />
+                      </div>
                     </div>
                   )}
                 </li>
@@ -247,6 +257,7 @@ export function EmployeesPage() {
         currentRate={rateMember ? rates.data?.get(rateMember.userId) ?? null : null}
         onClose={() => setRateMember(null)}
       />
+      <DeleteCrewDialog member={toDelete} onClose={() => setToDelete(null)} />
       <ConfirmDialog
         open={!!confirmDeactivate}
         title="Deactivate employee?"
@@ -260,6 +271,20 @@ export function EmployeesPage() {
         }}
       />
     </div>
+  );
+}
+
+function DeleteButton({ name, onClick }: { name: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={`Delete ${name}`}
+      title="Delete"
+      className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-ink-subtle hover:bg-red-50 hover:text-red-600"
+    >
+      <Trash2 className="h-4 w-4" />
+    </button>
   );
 }
 

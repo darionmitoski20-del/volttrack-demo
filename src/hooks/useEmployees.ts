@@ -5,10 +5,12 @@ import { localDateKey, weekRange, minutesBetween } from '@/lib/datetime';
 import { useCompanyContext } from './useCompanyContext';
 import type { MemberWithProfile } from './types';
 
-export function useEmployees() {
+/** The crew. People the owner deleted are left out, unless a page about old hours asks for them. */
+export function useEmployees({ includeRemoved = false }: { includeRemoved?: boolean } = {}) {
   const { companyId, userId } = useCompanyContext();
   return useQuery({
     queryKey: ['employees', companyId, userId],
+    select: (all: MemberWithProfile[]) => (includeRemoved ? all : all.filter((m) => m.status !== 'removed')),
     queryFn: async (): Promise<MemberWithProfile[]> => {
       const { data, error } = await supabase
         .from('company_members')
@@ -38,6 +40,20 @@ export function useSetMemberStatus() {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['employees', companyId] });
     },
+  });
+}
+
+/** Owner deletes a crew member: they lose access and leave the crew, their recorded hours stay. */
+export function useRemoveMember() {
+  const { companyId } = useCompanyContext();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (memberId: string) => {
+      const { error } = await supabase.rpc('remove_member', { p_member_id: memberId });
+      if (error) throw error;
+    },
+    // Hours, schedule, assignments and vans can all change.
+    onSuccess: () => qc.invalidateQueries({ predicate: (q) => q.queryKey.includes(companyId) || q.queryKey[0] === 'employees' }),
   });
 }
 

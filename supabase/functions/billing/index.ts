@@ -3,6 +3,9 @@
 //   action "checkout" (owner)  : opens a Stripe Checkout page for a package, returns { url }
 //   action "sync"     (owner)  : after Checkout (session_id) or any time: reads the subscription from Stripe
 //                                and saves it in company_billing
+//   action "cancel"   (owner)  : the plan runs until the end of the paid period and is not renewed
+//   action "resume"   (owner)  : takes a cancellation back before that day
+//   action "delete_account" (owner) : ends the plan now, removes the files, then deletes the company and its logins
 //   action "portal"   (owner)  : Stripe customer portal (change card, cancel), returns { url }
 //
 // Deploy via the Supabase Dashboard: Edge Functions -> billing -> Code -> paste -> Deploy.
@@ -67,6 +70,26 @@ async function offerCoupon(interval: 'month' | 'year'): Promise<string> {
   return o.id;
 }
 
+/** Every file under these folders of a storage bucket. */
+// deno-lint-ignore no-explicit-any
+async function removeFolder(admin: any, bucket: string, folder: string): Promise<void> {
+  for (;;) {
+    const { data, error } = await admin.storage.from(bucket).list(folder, { limit: 100 });
+    if (error) throw error;
+    if (!data?.length) return;
+    // deno-lint-ignore no-explicit-any
+    const files = data.filter((f: any) => f.id).map((f: any) => `${folder}/${f.name}`);
+    // deno-lint-ignore no-explicit-any
+    for (const d of data.filter((f: any) => !f.id)) await removeFolder(admin, bucket, `${folder}/${d.name}`);
+    if (!files.length) return;
+    const { error: e } = await admin.storage.from(bucket).remove(files);
+    if (e) throw e;
+  }
+}
+
+const DEMO_COMPANY = 'de300000-0000-4000-8000-000000000001';
+const LIVE = ['active', 'trialing', 'past_due', 'unpaid', 'incomplete', 'paused'];
+
 const iso = (s?: number | null) => (s ? new Date(s * 1000).toISOString() : null);
 
 Deno.serve(async (req) => {
@@ -84,7 +107,8 @@ Deno.serve(async (req) => {
       .eq('company_id', company_id).eq('user_id', u.user.id).eq('status', 'active').maybeSingle();
     if (!member) return json({ error: 'Not a member of this company' }, 403);
     if (member.role !== 'owner') return json({ error: 'Only the owner can manage the plan' }, 403);
-    if (!STRIPE_KEY) return json({ error: 'STRIPE_SECRET_KEY is not set on the server' }, 500);
+    if (company_id === DEMO_COMPANY) return json({ error: 'This is the demo. It has no real plan or account.' }, 403);
+    if (!STRIPE_KEY && action !== 'delete_account') return json({ error: 'STRIPE_SECRET_KEY is not set on the server' }, 500);
 
     const { data: billing } = await admin.from('company_billing').select('*').eq('company_id', company_id).maybeSingle();
 
@@ -158,11 +182,57 @@ Deno.serve(async (req) => {
         stripe_subscription_id: sub.id,
         current_period_end: iso(sub.current_period_end ?? item?.current_period_end),
         trial_end: iso(sub.trial_end),
+        cancel_at_period_end: !!sub.cancel_at_period_end || !!sub.cancel_at,
         updated_at: new Date().toISOString(),
       };
       const { error } = await admin.from('company_billing').upsert(row);
       if (error) throw error;
       return json({ billing: row });
+    }
+
+    // ------------------------------------------------------------------ cancel / take the cancellation back
+    if (action === 'cancel' || action === 'resume') {
+      if (!billing?.stripe_subscription_id || !LIVE.includes(billing.status)) return json({ error: 'There is no active plan' }, 400);
+      const sub = await stripe(`subscriptions/${billing.stripe_subscription_id}`, { cancel_at_period_end: String(action === 'cancel') });
+      const row = {
+        cancel_at_period_end: !!sub.cancel_at_period_end,
+        status: sub.status,
+        current_period_end: iso(sub.current_period_end ?? sub.items?.data?.[0]?.current_period_end) ?? billing.current_period_end,
+        updated_at: new Date().toISOString(),
+      };
+      const { error } = await admin.from('company_billing').update(row).eq('company_id', company_id);
+      if (error) throw error;
+      return json({ billing: { ...billing, ...row } });
+    }
+
+    // ------------------------------------------------------------------ delete the company and everything in it
+    if (action === 'delete_account') {
+      if (body.confirm !== 'DELETE') return json({ error: 'Type DELETE to confirm' }, 400);
+      // 1. No more charges. If Stripe cannot be reached, stop here: never delete a company that is still being charged.
+      if (billing?.stripe_subscription_id && LIVE.includes(billing.status)) {
+        if (!STRIPE_KEY) return json({ error: 'The plan could not be cancelled, so nothing was deleted. Please contact us.' }, 500);
+        const s = await stripe(`subscriptions/${billing.stripe_subscription_id}`);
+        if (s.status !== 'canceled') await stripe(`subscriptions/${billing.stripe_subscription_id}`, undefined, 'DELETE');
+        await admin.from('company_billing').update({ status: 'canceled' }).eq('company_id', company_id);
+      }
+      // 2. Files.
+      const ids = async (table: string, col: string) => {
+        const { data, error } = await admin.from(table).select(col).eq('company_id', company_id);
+        if (error) throw error;
+        // deno-lint-ignore no-explicit-any
+        return (data as any[]).map((r) => r[col] as string);
+      };
+      for (const b of ['plans', 'garage', 'company-logos', 'chat-attachments']) await removeFolder(admin, b, company_id);
+      for (const s of await ids('job_sites', 'id')) await removeFolder(admin, 'material-photos', `materials/${s}`);
+      for (const v of await ids('vehicles', 'id')) for (const f of ['docs', 'files']) await removeFolder(admin, 'vehicle-files', `${f}/${v}`);
+      for (const p of await ids('company_members', 'user_id')) {
+        const { count } = await admin.from('company_members').select('id', { count: 'exact', head: true }).eq('user_id', p).neq('company_id', company_id);
+        if (!count) for (const b of ['avatars', 'ask-volt']) await removeFolder(admin, b, p);
+      }
+      // 3. The company, its data and the logins.
+      const { error } = await admin.rpc('delete_company', { p_company: company_id });
+      if (error) throw error;
+      return json({ ok: true });
     }
 
     // ------------------------------------------------------------------ customer portal

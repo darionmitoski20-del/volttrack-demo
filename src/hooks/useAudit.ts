@@ -48,6 +48,7 @@ const ACTION_LABELS: Record<string, string> = {
   'job_site.updated': 'updated a job site',
   'employee.activated': 'activated an employee',
   'employee.deactivated': 'deactivated an employee',
+  'employee.removed': 'deleted a crew member',
   'invitation.created': 'invited an employee',
   'invitation.accepted': 'accepted an invitation',
   'invitation.revoked': 'revoked an invitation',

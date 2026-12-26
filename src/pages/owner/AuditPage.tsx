@@ -33,7 +33,7 @@ const ENTITY_TYPES = [
 
 export function AuditPage() {
   const { timezone } = useCompanyContext();
-  const employees = useEmployees();
+  const employees = useEmployees({ includeRemoved: true });
 
   const [actorId, setActorId] = useState('');
   const [entityType, setEntityType] = useState('');
@@ -126,7 +126,7 @@ export function AuditPage() {
           <option value="">Everyone</option>
           {(employees.data ?? []).map((m) => (
             <option key={m.user_id} value={m.user_id}>
-              {m.profile.full_name}
+              {m.profile.full_name}{m.status === 'removed' ? ' (deleted)' : ''}
             </option>
           ))}
         </Select>

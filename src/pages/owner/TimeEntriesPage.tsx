@@ -44,7 +44,7 @@ const QUICK_CHIPS: { key: QuickRange; label: string }[] = [
 
 export function TimeEntriesPage({ switcher }: { switcher?: React.ReactNode } = {}) {
   const { timezone } = useCompanyContext();
-  const employees = useEmployees();
+  const employees = useEmployees({ includeRemoved: true });
   const sites = useJobSiteOptions();
   const [employeeId, setEmployeeId] = useState('');
   const [jobSiteId, setJobSiteId] = useState('');
@@ -143,7 +143,7 @@ export function TimeEntriesPage({ switcher }: { switcher?: React.ReactNode } = {
             .filter((m) => m.role === 'employee')
             .map((m) => (
               <option key={m.user_id} value={m.user_id}>
-                {m.profile.full_name}
+                {m.profile.full_name}{m.status === 'removed' ? ' (deleted)' : ''}
               </option>
             ))}
         </Select>

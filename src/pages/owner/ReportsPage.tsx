@@ -93,7 +93,7 @@ export function ReportsPage() {
     // custom keeps whatever dates are set
   };
 
-  const employees = useEmployees();
+  const employees = useEmployees({ includeRemoved: true });
   const sites = useJobSiteOptions();
   const rates = useEmployeeRates();
   const otMultiplier = company.ot_multiplier ?? 1.5;
@@ -243,7 +243,7 @@ export function ReportsPage() {
             .filter((m) => m.role === 'employee')
             .map((m) => (
               <option key={m.user_id} value={m.user_id}>
-                {m.profile.full_name}
+                {m.profile.full_name}{m.status === 'removed' ? ' (deleted)' : ''}
               </option>
             ))}
         </Select>

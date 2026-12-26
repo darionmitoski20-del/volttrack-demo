@@ -78,6 +78,7 @@ export function ConfirmDialog({
   title,
   message,
   confirmLabel = 'Confirm',
+  cancelLabel = 'Cancel',
   tone = 'danger',
   loading,
   onConfirm,
@@ -87,6 +88,7 @@ export function ConfirmDialog({
   title: string;
   message: React.ReactNode;
   confirmLabel?: string;
+  cancelLabel?: string;
   tone?: 'danger' | 'primary' | 'success';
   loading?: boolean;
   onConfirm: () => void;
@@ -98,7 +100,7 @@ export function ConfirmDialog({
         <div className="text-sm text-ink-muted">{message}</div>
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onCancel} disabled={loading}>
-            Cancel
+            {cancelLabel}
           </Button>
           <Button variant={tone} onClick={onConfirm} loading={loading}>
             {confirmLabel}

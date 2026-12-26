@@ -73,7 +73,7 @@ export function StatCard({
 // -- status badges ----------------------------------------------------------
 
 export function MemberStatusBadge({ status }: { status: MemberStatus }) {
-  const map = { active: 'success', inactive: 'neutral', suspended: 'danger' } as const;
+  const map = { active: 'success', inactive: 'neutral', suspended: 'danger', removed: 'neutral' } as const;
   return <Badge tone={map[status]}>{status}</Badge>;
 }
 

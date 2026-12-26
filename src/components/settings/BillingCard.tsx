@@ -21,7 +21,7 @@ export const PLANS = [
 const usd = (v: number) => `$${v.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(v) ? 0 : 2 })}`;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function callBilling(body: Record<string, unknown>): Promise<any> {
+export async function callBilling(body: Record<string, unknown>): Promise<any> {
   const { data, error } = await supabase.functions.invoke('billing', { body });
   if (error) {
     let msg = error.message;

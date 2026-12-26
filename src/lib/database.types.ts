@@ -8,7 +8,7 @@
  */
 
 export type Role = 'owner' | 'employee';
-export type MemberStatus = 'active' | 'inactive' | 'suspended';
+export type MemberStatus = 'active' | 'inactive' | 'suspended' | 'removed';
 export type InvitationStatus = 'pending' | 'accepted' | 'expired' | 'revoked';
 export type JobSiteStatus = 'planned' | 'active' | 'paused' | 'completed' | 'archived';
 export type TimeEntryStatus = 'active' | 'completed' | 'incomplete' | 'edited';
@@ -506,6 +506,7 @@ export interface CompanyBilling {
   stripe_subscription_id: string | null;
   current_period_end: string | null;
   trial_end: string | null;
+  cancel_at_period_end: boolean;
   updated_at: string;
 }
 
@@ -780,6 +781,7 @@ export interface Database {
         Returns: JobSite;
       };
       set_member_status: { Args: { p_member_id: string; p_status: MemberStatus }; Returns: CompanyMember };
+      remove_member: { Args: { p_member_id: string }; Returns: void };
       set_member_rate: { Args: { p_member_id: string; p_rate: number }; Returns: EmployeeRate };
       set_job_site_budget: { Args: { p_job_site_id: string; p_budget_amount: number | null }; Returns: JobSite };
       employee_update_entry: {

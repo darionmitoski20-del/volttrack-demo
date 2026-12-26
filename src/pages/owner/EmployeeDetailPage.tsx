@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Phone, Mail, Pencil, MessageSquare, MapPin, CalendarCheck } from 'lucide-react';
+import { ArrowLeft, Phone, Mail, Pencil, MessageSquare, MapPin, CalendarCheck, Trash2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { localDateKey, weekRange, minutesBetween, formatDuration, formatWeekLabel } from '@/lib/datetime';
 import { formatMoney, payForMinutes } from '@/lib/money';
@@ -14,6 +14,7 @@ import { useCreateDm } from '@/hooks/useChat';
 import { Avatar, MemberStatusBadge, TimesheetStatusBadge } from '@/components/ui/widgets';
 import { Card, CardBody, CardHeader, CardTitle } from '@/components/ui/Card';
 import { SkeletonRows, EmptyState } from '@/components/ui/states';
+import { DeleteCrewDialog } from '@/components/forms/DeleteCrewDialog';
 import { SetRateModal } from '@/components/forms/SetRateModal';
 
 interface HoursBreakdown {
@@ -70,13 +71,14 @@ export function EmployeeDetailPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const { company } = useCompanyContext();
-  const employees = useEmployees();
+  const employees = useEmployees({ includeRemoved: true });
   const rates = useEmployeeRates();
   const breakdown = useEmployeeBreakdown(id);
   const assignedSites = useEmployeeAssignedSites(id);
   const timesheets = useEmployeeTimesheets(id);
   const createDm = useCreateDm();
   const [showRate, setShowRate] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const member = (employees.data ?? []).find((m) => m.user_id === id);
   const rate = rates.data?.get(id) ?? null;
@@ -240,6 +242,22 @@ export function EmployeeDetailPage() {
         </CardBody>
       </Card>
 
+      {member.role === 'employee' && member.status !== 'removed' && (
+        <button
+          type="button"
+          onClick={() => setConfirmDelete(true)}
+          className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-white text-sm font-medium text-red-600 hover:bg-red-50"
+        >
+          <Trash2 className="h-4 w-4" />
+          Delete crew member
+        </button>
+      )}
+
+      <DeleteCrewDialog
+        member={confirmDelete ? { id: member.id, name: member.profile.full_name } : null}
+        onClose={() => setConfirmDelete(false)}
+        onDeleted={() => navigate('/app/employees', { replace: true })}
+      />
       <SetRateModal
         member={showRate ? { id: member.id, name: member.profile.full_name } : null}
         currentRate={rate}

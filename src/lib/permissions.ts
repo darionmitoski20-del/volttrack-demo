@@ -5,7 +5,7 @@
  */
 
 export type Role = 'owner' | 'employee';
-export type MemberStatus = 'active' | 'inactive' | 'suspended';
+export type MemberStatus = 'active' | 'inactive' | 'suspended' | 'removed';
 
 export type Permission =
   | 'company.manage'

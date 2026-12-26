@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/Button';
 import { FormField, Input, Select } from '@/components/ui/form';
 import { InfoTooltip } from '@/components/ui/Tooltip';
 import { SkeletonRows } from '@/components/ui/states';
+import { PlanAccountSection } from '@/components/settings/PlanAccountSection';
 import { LogoUploader } from '@/components/settings/LogoUploader';
 
 const WEEKDAYS = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -107,7 +108,7 @@ export function SettingsPage() {
   const autoOn = !!autoDay;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 pb-24">
+    <div className="mx-auto max-w-3xl space-y-5 pb-24">
       <PageHeader title="Company settings" subtitle="Your company profile, how hours are recorded and what the app shows." />
 
       {company.isLoading || !c ? (
@@ -255,6 +256,7 @@ export function SettingsPage() {
           </div>
         </form>
       )}
+      {c && <PlanAccountSection />}
     </div>
   );
 }
