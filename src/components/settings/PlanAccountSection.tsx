@@ -187,7 +187,7 @@ function DeleteAccountDialog({ isDemo, hasPlan, onDelete, onClose }: { isDemo: b
       <form onSubmit={submit} className="space-y-4 text-sm text-ink-muted">
         <p>This erases your company for good: crew, hours, timesheets, job sites, plans, photos, bids and chat. We cannot bring it back.</p>
         {hasPlan && <p>Your subscription ends right away, without a refund for the rest of the month.</p>}
-        <p className="rounded-xl bg-amber-50 px-3 py-2 text-amber-950">Save your hours first. You may need them for payroll and taxes.</p>
+        <p className="rounded-xl bg-amber-50 px-3 py-2 text-amber-950">Save your hours first: open Reports and export them. You may need them for payroll and taxes.</p>
         {latest && (
           <Button type="button" variant="secondary" size="sm" icon={<Download className="h-4 w-4" />} onClick={() => downloadBackup(latest)}>Download last backup ({latest.period})</Button>
         )}

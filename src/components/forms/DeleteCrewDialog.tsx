@@ -19,7 +19,7 @@ export function DeleteCrewDialog({ member, onClose, onDeleted }: { member: CrewT
       title={`Delete ${member?.name ?? 'crew member'}?`}
       message={
         <div className="space-y-3">
-          <p>They can no longer sign in, and they leave the crew list, job sites, schedule and chat.</p>
+          <p>They lose access to your company and leave the crew list, job sites, schedule and chat.</p>
           <p>Their hours and timesheets stay in Reports, because you may need them for payroll. A shift that is still running ends now.</p>
           <p>Only away for a while? Use Deactivate instead.</p>
           {remove.isError && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-red-700">{errorMessage(remove.error, 'Could not delete. Please try again.')}</p>}
