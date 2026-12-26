@@ -1,5 +1,6 @@
 import { Check, Minus } from 'lucide-react';
 import { useLastReminder } from '@/hooks/useTimesheets';
+import { useAuth } from '@/features/auth/AuthProvider';
 import { useCompanyContext } from '@/hooks/useCompanyContext';
 import { formatDateTime } from '@/lib/datetime';
 
@@ -14,6 +15,7 @@ function Mark({ ok, label }: { ok: boolean; label: string }) {
 /** Shows the owner that the last reminder arrived, and who has submitted since. */
 export function LastReminder() {
   const { timezone } = useCompanyContext();
+  const isDemo = !!useAuth().session?.user.is_anonymous;
   const rows = useLastReminder().data ?? [];
   if (rows.length === 0) return null;
   return (
@@ -29,6 +31,7 @@ export function LastReminder() {
           </li>
         ))}
       </ul>
+      {isDemo && <p className="border-t border-navy-100 px-3 py-2 text-xs text-ink-subtle">Example: the demo crew is made up, so no real emails are sent to them.</p>}
     </div>
   );
 }
