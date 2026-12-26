@@ -31,9 +31,10 @@ export function JobSitesMap({ sites, linkBase = '/app/job-sites', zoom = 14 }: {
   useEffect(() => {
     if (!el.current || map.current) return;
     map.current = L.map(el.current, { zoomControl: true, scrollWheelZoom: false, attributionControl: true }).setView([40.73, -74.2], 11);
+    map.current.attributionControl.setPrefix(false); // no Leaflet label and flag; the map data credit has to stay
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
-      attribution: '&copy; OpenStreetMap contributors',
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
     }).addTo(map.current);
     map.current.zoomControl.setPosition('bottomleft');
     layer.current = L.layerGroup().addTo(map.current);

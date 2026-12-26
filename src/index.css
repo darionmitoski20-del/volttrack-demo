@@ -82,3 +82,7 @@
     -webkit-overflow-scrolling: touch;
   }
 }
+
+/* Map data credit: required by OpenStreetMap, so keep it readable but quiet. */
+.leaflet-container .leaflet-control-attribution { background: rgb(255 255 255 / 0.65); padding: 1px 6px; border-top-left-radius: 6px; font-size: 10px; color: #64748b; }
+.leaflet-container .leaflet-control-attribution a { color: inherit; text-decoration: none; }
