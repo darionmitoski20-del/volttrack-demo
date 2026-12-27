@@ -222,6 +222,8 @@ export function DesktopDashboard(props: {
         </div>
       </div>
 
+      {props.onboarding}
+
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <Kpi icon={Users} tint="bg-emerald-50 text-emerald-600" label="On the clock" value={String(onClock)} unit={`/ ${crewTotal}`}
           spark={upTo(d?.dayMinutes ?? [])} color="#10b981" to="/app/live-hours"
@@ -235,8 +237,6 @@ export function DesktopDashboard(props: {
           spark={upTo(d?.daySites ?? [])} color="#f59e0b" to="/app/job-sites"
           foot={<span>{staffed} staffed · {planned} planned</span>} />
       </div>
-
-      {props.onboarding}
 
       <div className="grid grid-cols-1 gap-4 sm:gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(300px,1fr)]">
         <section className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-navy-100 bg-white shadow-card">

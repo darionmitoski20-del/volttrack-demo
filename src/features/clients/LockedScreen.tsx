@@ -121,7 +121,7 @@ export function AccessBanner({ access }: { access: ClientAccess }) {
           ? <><b>{access.reason === 'payment' ? 'Your payment is late.' : 'Your free trial has ended.'}</b> The app turns off on {day(access.locks_at)}.</>
           : <><b>{left === 1 ? 'Last day' : `${daysText(left)} left`}</b> {left === 1 ? 'of' : 'in'} your free trial.<span className="hidden sm:inline"> It ends {day(access.ends_at)}. Upgrade to keep access.</span></>}
       </p>
-      <Button size="sm" variant="primary" className="h-10 shrink-0 lg:h-9" onClick={() => { setError(null); setAsk(true); }}>{late ? 'Pay now' : 'Upgrade'}</Button>
+      <Button size="sm" variant={soon ? 'primary' : 'secondary'} className="h-10 shrink-0 lg:h-9" onClick={() => { setError(null); setAsk(true); }}>{late ? 'Pay now' : 'Upgrade'}</Button>
       <ConfirmDialog
         open={ask}
         title={late ? 'Pay for VoltTracking' : 'Keep VoltTracking'}

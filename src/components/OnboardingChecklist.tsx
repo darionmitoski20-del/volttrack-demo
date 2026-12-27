@@ -13,7 +13,7 @@ export function OnboardingChecklist() {
   const next = steps.find((s) => !s.done);
 
   return (
-    <Card className="mb-6 overflow-hidden border-volt-500/40 bg-white p-0">
+    <Card className="overflow-hidden border-volt-500/40 bg-white p-0">
       <div className="flex items-center justify-between gap-4 bg-navy-900 px-5 py-4">
         <div>
           <h2 className="text-base font-semibold text-white">Company setup</h2>

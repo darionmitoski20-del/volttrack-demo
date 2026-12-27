@@ -29,7 +29,7 @@ export function SetupBar() {
           <span className="font-semibold">{next.label}</span>
         </p>
         {!here && (
-          <Link to={next.to} className="inline-flex h-10 shrink-0 items-center gap-1 rounded-lg bg-volt-500 px-3 text-sm font-semibold text-navy-900 hover:bg-volt-400 lg:h-9">
+          <Link to={next.to} className="inline-flex h-10 shrink-0 items-center gap-1 rounded-lg bg-navy-900 px-3 text-sm font-semibold text-white hover:bg-navy-800 lg:h-9">
             {next.cta} <ArrowRight className="hidden h-4 w-4 sm:block" />
           </Link>
         )}
