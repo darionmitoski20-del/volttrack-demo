@@ -16,8 +16,8 @@ const OWNER_TEXT = {
 
 /** Shown instead of the whole app while the company is turned off. */
 export function LockedScreen({ access }: { access: ClientAccess }) {
-  const { refresh } = useAuth();
-  const [busy, setBusy] = useState<'pay' | 'save' | 'check' | null>(null);
+  const { refresh, enterDemo } = useAuth();
+  const [busy, setBusy] = useState<'pay' | 'save' | 'check' | 'demo' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const owner = access.role === 'owner';
@@ -30,7 +30,7 @@ export function LockedScreen({ access }: { access: ClientAccess }) {
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', seen); };
   }, [refresh]);
 
-  const run = async (what: 'pay' | 'save' | 'check', job: () => Promise<unknown>) => {
+  const run = async (what: 'pay' | 'save' | 'check' | 'demo', job: () => Promise<unknown>) => {
     setBusy(what);
     setError(null);
     try { await job(); } catch (e) { setError(errorMessage(e)); } finally { setBusy(null); }
@@ -90,6 +90,12 @@ export function LockedScreen({ access }: { access: ClientAccess }) {
             </div>
           )}
         </div>
+        {/* sample companies only: without this a visitor could never get back to the public demo */}
+        {access.demo && (
+          <button type="button" disabled={!!busy} onClick={() => void run('demo', () => enterDemo('owner'))} className="mx-auto mt-5 rounded-xl px-4 py-3 text-base font-medium text-white underline underline-offset-4 hover:text-volt-400 disabled:opacity-60">
+            {busy === 'demo' ? 'Opening…' : 'Open the public demo'}
+          </button>
+        )}
       </main>
     </div>
   );
