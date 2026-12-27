@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { X } from 'lucide-react';
+import { MessageSquare, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { formatDuration } from '@/lib/datetime';
 import { useAuth } from '@/features/auth/AuthProvider';
@@ -23,7 +23,7 @@ const SUB: Record<string, string> = {
 const TOOLS = new Set(['/me/garage', '/me/materials', '/me/bender', '/me/vehicle', '/app/reports', '/app/analysis', '/app/chat', '/app/settings']);
 
 /** "More" on phones: a sheet from the bottom with tiles in 3 columns. */
-export function MoreSheet({ items, onClose }: { items: NavItem[]; onClose: () => void }) {
+export function MoreSheet({ items, onClose, onFeedback }: { items: NavItem[]; onClose: () => void; onFeedback: () => void }) {
   const { role, profile } = useAuth();
   const isOwner = role === 'owner';
   const status = useStatus(isOwner);
@@ -71,6 +71,11 @@ export function MoreSheet({ items, onClose }: { items: NavItem[]; onClose: () =>
           </span>
           <span className="text-xl text-ink-subtle">›</span>
         </Link>
+        <button type="button" onClick={onFeedback} className="mt-2.5 flex w-full items-center gap-3 rounded-[18px] bg-white px-4 py-3.5 text-left active:bg-navy-50">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-navy-100 text-navy-900"><MessageSquare className="h-5 w-5" aria-hidden /></span>
+          <b className="flex-1 text-[15px] text-ink">Send feedback</b>
+          <span className="text-xl text-ink-subtle">›</span>
+        </button>
         <div className="mt-3">
           <SwitchView to={isOwner ? 'employee' : 'owner'} />
         </div>

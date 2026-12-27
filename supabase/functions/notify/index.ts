@@ -2,6 +2,7 @@
 //
 //   { action: 'key' }                    -> { key }  public push key, used by the app to turn on phone alerts
 //   { action: 'deliver', id, secret }    called by the database trigger (migration 0062) for every new notification
+//   { action: 'feedback', id, secret }   called by send_feedback (migration 0071): emails one message to our mailbox
 //   { action: 'sample', secret }         sends the hours reminder to our own mailbox, to see how it looks (kind: 'inspection' for the other one)
 //
 // Secrets: RESEND_API_KEY (already set for the website forms). The push keys make themselves on first use
@@ -112,6 +113,26 @@ export async function handler(req: Request): Promise<Response> {
         ? ['inspection_reminder', { title: 'Inspection tomorrow: Rough-in', message: 'Westfield Elementary, Tue, Dec 29 at 9:00 AM. Inspector: J. Smith. Make sure everything is ready.' }] as const
         : ['timesheet_reminder', { title: 'Submit your hours', message: 'Your hours for Dec 21-27 are not submitted yet. 38h 30m recorded so far. Check them and tap Submit.' }] as const;
       return json({ mailed: await sendEmail(OUR_MAILBOX, 'Demo Electric Co', n, target(type, false)) });
+    }
+    if (body.action === 'feedback' && typeof body.id === 'string') {
+      const { data: f, error: fe } = await db.from('feedback').select('*').eq('id', body.id).maybeSingle();
+      if (fe) throw fe;
+      if (!f || f.emailed_at) return json({ ok: true, skipped: true });
+      const canReply = f.email && !/\.example$/.test(f.email);
+      const rows: [string, string][] = [['From', `${f.name ?? '-'} (${f.role})`], ['Company', f.company ?? '-'], ['Email', f.email ?? '-'], ['Page', f.page ?? '-']];
+      const r = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${Deno.env.get('RESEND_API_KEY')}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          from: FROM, to: [OUR_MAILBOX], ...(canReply ? { reply_to: f.email } : {}),
+          subject: `${f.category}: ${f.company ?? 'VoltTracking'}`.slice(0, 180),
+          text: `${f.message}\n\n${rows.map(([k, v]) => `${k}: ${v}`).join('\n')}`,
+          html: `<div style="font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.55;color:#1b1e21;max-width:560px"><p style="white-space:pre-wrap;margin:0 0 20px">${esc(f.message)}</p><p style="font-size:14px;color:#6b7280;border-top:1px solid #e5e7eb;padding-top:12px">${rows.map(([k, v]) => `${k}: ${esc(v)}`).join('<br>')}</p></div>`,
+        }),
+      });
+      if (!r.ok) { console.error('feedback email', r.status, (await r.text()).slice(0, 200)); return json({ ok: false }, 502); }
+      await db.from('feedback').update({ emailed_at: new Date().toISOString() }).eq('id', f.id);
+      return json({ ok: true, mailed: true });
     }
     if (body.action !== 'deliver' || typeof body.id !== 'string') return json({ error: 'Unknown action' }, 400);
 

@@ -6,6 +6,7 @@ import { useAuth } from '@/features/auth/AuthProvider';
 import { useBidsEnabled, useBenderEnabled } from '@/hooks/useCompany';
 import { mobileNavFor } from './nav';
 import { MoreSheet } from './MoreSheet';
+import { FeedbackDialog } from '@/components/FeedbackDialog';
 import { ChatBadge } from '@/components/chat/ChatBadge';
 import { AddHoursModal } from '@/components/forms/AddHoursModal';
 
@@ -33,6 +34,7 @@ export function MobileNav() {
   const items = mobileNavFor(role ?? 'employee', { bidsEnabled, benderEnabled });
   const [showAddHours, setShowAddHours] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [feedback, setFeedback] = useState(false);
   const { pathname } = useLocation();
   useEffect(() => setMoreOpen(false), [pathname]);
 
@@ -66,7 +68,8 @@ export function MobileNav() {
         </div>
       </nav>
 
-      {moreOpen && <MoreSheet items={rest} onClose={() => setMoreOpen(false)} />}
+      {moreOpen && <MoreSheet items={rest} onClose={() => setMoreOpen(false)} onFeedback={() => { setMoreOpen(false); setFeedback(true); }} />}
+      {feedback && <FeedbackDialog onClose={() => setFeedback(false)} />}
 
       {isEmployee && (
         <AddHoursModal open={showAddHours} onClose={() => setShowAddHours(false)} />

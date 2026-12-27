@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, NavLink } from 'react-router-dom';
-import { Building2, ChevronDown, LogOut, UserRound, Settings, Menu, X } from 'lucide-react';
+import { Building2, ChevronDown, LogOut, MessageSquare, UserPlus, UserRound, Settings, Menu, X } from 'lucide-react';
 import { HeaderSearch } from './HeaderSearch';
 import { SwitchView } from './Sidebar';
 import { cn } from '@/lib/utils';
@@ -10,13 +10,15 @@ import { navFor } from './nav';
 import { Avatar } from '@/components/ui/widgets';
 import { Logo } from './Logo';
 import { NotificationsBell } from './NotificationsBell';
+import { FeedbackDialog } from '@/components/FeedbackDialog';
 import { ChatBadge } from '@/components/chat/ChatBadge';
 
 export function TopHeader() {
-  const { profile, membership, role, signOut } = useAuth();
+  const { profile, membership, role, access, signOut } = useAuth();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [feedback, setFeedback] = useState(false);
   const name = profile?.full_name ?? 'Account';
   const bidsEnabled = useBidsEnabled();
   const benderEnabled = useBenderEnabled();
@@ -35,6 +37,19 @@ export function TopHeader() {
     await signOut();
     navigate('/signin', { replace: true });
   };
+
+  const owner = role === 'owner';
+  const plan = access?.plan ?? 'pro'; // the public demo shows the Pro plan
+  const sub = owner ? `${plan[0]!.toUpperCase()}${plan.slice(1)} plan` : membership?.company.name ?? 'Employee';
+  const menu = [
+    { label: 'My profile', icon: UserRound, run: () => navigate(owner ? '/app/profile' : '/me/profile') },
+    ...(owner ? [
+      { label: 'Settings', icon: Settings, run: () => navigate('/app/settings') },
+      { label: 'Team access', icon: UserPlus, run: () => navigate('/app/employees') },
+    ] : []),
+    { label: 'Send feedback', icon: MessageSquare, run: () => setFeedback(true) },
+    { label: 'Sign out', icon: LogOut, run: () => void handleSignOut() },
+  ];
 
   return (
     <>
@@ -99,49 +114,33 @@ export function TopHeader() {
           {menuOpen && (
             <>
               <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} aria-hidden />
-              <div className="absolute right-0 z-50 mt-2 w-56 overflow-hidden rounded-2xl border border-navy-100 bg-white shadow-pop">
-                <div className="flex items-center gap-3 border-b border-navy-100 px-4 py-3">
-                  <Avatar name={name} url={profile?.avatar_url} id={profile?.id} />
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-ink">{name}</p>
-                    <p className="truncate text-xs capitalize text-ink-subtle">{role}</p>
-                  </div>
+              <div role="menu" className="absolute right-0 z-50 mt-2 w-60 overflow-hidden rounded-2xl border border-navy-700 bg-navy-900 p-2 text-white shadow-pop">
+                <div className="border-b border-navy-700 px-3 pb-3 pt-2">
+                  <p className="truncate text-[15px] font-semibold">{name}</p>
+                  <p className="truncate text-sm text-navy-300">{sub}</p>
                 </div>
-                <button
-                  onClick={() => {
-                    setMenuOpen(false);
-                    navigate(role === 'owner' ? '/app/profile' : '/me/profile');
-                  }}
-                  className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-sm text-ink hover:bg-navy-50"
-                >
-                  <UserRound className="h-4 w-4 text-ink-muted" />
-                  My profile
-                </button>
-                {role === 'owner' && (
-                  <button
-                    onClick={() => {
-                      setMenuOpen(false);
-                      navigate('/app/settings');
-                    }}
-                    className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-sm text-ink hover:bg-navy-50"
-                  >
-                    <Settings className="h-4 w-4 text-ink-muted" />
-                    Company settings
-                  </button>
-                )}
-                <button
-                  onClick={handleSignOut}
-                  className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-sm text-red-600 hover:bg-red-50"
-                >
-                  <LogOut className="h-4 w-4" />
-                  Sign out
-                </button>
+                <div className="pt-2">
+                  {menu.map((m) => (
+                    <button
+                      key={m.label}
+                      type="button"
+                      role="menuitem"
+                      onClick={() => { setMenuOpen(false); m.run(); }}
+                      className="flex h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-[15px] font-medium hover:bg-navy-800 focus-visible:bg-navy-800"
+                    >
+                      <m.icon className="h-[18px] w-[18px] text-navy-300" aria-hidden />
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
               </div>
             </>
           )}
         </div>
       </div>
     </header>
+
+    {feedback && <FeedbackDialog onClose={() => setFeedback(false)} />}
 
     {mobileMenuOpen && (
       <>
