@@ -92,7 +92,7 @@ export function OwnerDashboardPage() {
   }
 
   const low = (garage.data ?? []).filter(isLow);
-  if (low.length > 0) todos.push({ key: 'ls', tag: 'LS', tone: 'amber', title: `Low stock on ${low.length} item${low.length === 1 ? '' : 's'}`, sub: low.slice(0, 2).map((i) => i.name).join(', '), to: '/app/garage' });
+  if (low.length > 0) todos.push({ key: 'ls', tag: 'LS', tone: 'amber', title: `Low stock on ${low.length} item${low.length === 1 ? '' : 's'}`, sub: low.slice(0, 2).map((i) => i.name).join(', '), to: '/app/storage' });
 
   for (const v of vehicles.data ?? []) {
     for (const f of vehicleFlags(v, vehicleServices.data ?? [], vehicleIssues.data ?? [])) {

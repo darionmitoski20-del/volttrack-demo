@@ -12,7 +12,7 @@ import { ChatBadge } from '@/components/chat/ChatBadge';
 const OWNER_GROUPS = ['Workspace', 'Operations', 'Insights'] as const;
 const EMPLOYEE_GROUPS = ['Workspace', 'Field tools', 'Account'] as const;
 // Employee menu order inside Workspace, as on the design.
-const EMP_ORDER = ['/me', '/me/time-entries', '/me/timesheets', '/me/schedule', '/me/calendar', '/me/job-sites', '/me/chat', '/me/materials', '/me/inspections', '/me/garage', '/me/vehicle', '/me/bender', '/me/ask', '/me/profile', '/me/stats'];
+const EMP_ORDER = ['/me', '/me/time-entries', '/me/timesheets', '/me/schedule', '/me/calendar', '/me/job-sites', '/me/chat', '/me/materials', '/me/inspections', '/me/storage', '/me/vehicle', '/me/bender', '/me/ask', '/me/profile', '/me/stats'];
 
 function Item({ item, badge }: { item: NavItem; badge?: number }) {
   const Icon = item.icon;

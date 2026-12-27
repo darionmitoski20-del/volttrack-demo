@@ -1117,14 +1117,14 @@ Deno.serve(async (req) => {
 
     // ---------------------------------------------------------------- Garage: photo of a shelf -> items (owner), "do we have …?" (member)
     if (action === 'garage_scan') {
-      if (!isOwner) return json({ error: 'Only the owner can add to the garage' }, 403);
+      if (!isOwner) return json({ error: 'Only the owner can add to storage' }, 403);
       const data = String(body.image ?? '');
       const mime = String(body.image_mime ?? 'image/jpeg');
       if (data.length < 100) return json({ error: 'Add a photo' }, 400);
       if (data.length > 14_000_000) return json({ error: 'The photo is too big' }, 400);
       if (!/^image\/(png|jpe?g|webp|gif)$/.test(mime)) return json({ error: 'Use a JPG or PNG photo' }, 400);
       if (PROVIDER !== 'openai' || !OPENAI_KEY) return json({ error: 'AI is not set up' }, 500);
-      const prompt = `This is a photo of electrical materials in a contractor's garage or shop. List every distinct product you can see.
+      const prompt = `This is a photo of electrical materials in a contractor's storage or shop. List every distinct product you can see.
 Return ONLY JSON: {"items":[{"name":"short product name an electrician would search for, e.g. 12/2 MC cable, 3/4\\" EMT, 4\\" square box, 20A GFCI receptacle, Wago 221-413","unit":"how it is counted, e.g. 250 ft roll, 10 ft stick, box of 25, each","count":number you can see (whole packages; estimate if partly hidden),"category":"Wire|Pipe|Fittings|Boxes|Devices|Tools|Other"}]}
 Read labels for sizes and brands. Do not invent items you cannot see. Max 20 items.`;
       let answer = ''; let lastErr = '';
@@ -1151,14 +1151,14 @@ Read labels for sizes and brands. Do not invent items you cannot see. Max 20 ite
       const { data: items } = await admin.from('garage_items').select('id, name, unit, qty, location').eq('company_id', company_id).order('name').limit(600);
       // deno-lint-ignore no-explicit-any
       const list = (items ?? []).map((i: any) => `${i.id} | ${i.name} | ${i.unit} | qty ${Number(i.qty)} | ${i.location ?? ''}`).join('\n');
-      const prompt = `You answer "do we have …" questions about a contractor's garage stock. Reply in the language of the question.
-GARAGE (id | name | unit | qty | where):
+      const prompt = `You answer "do we have …" questions about a contractor's storage. Reply in the language of the question.
+STORAGE (id | name | unit | qty | where):
 ${list || '(empty)'}
 
 QUESTION: ${q}
 
 Return ONLY JSON: {"item_ids":["id of the best match", "up to 3"],"answer":"one short sentence: yes/no, how many and where; if they ask for a length (e.g. 250 ft) and the unit is a roll of known length, say if the total is enough"}
-If nothing matches, item_ids is [] and say it is not in the garage. Never invent items.`;
+If nothing matches, item_ids is [] and say it is not in storage. Never invent items.`;
       let answer = '';
       for (const model of ['gpt-5-nano', 'gpt-4.1-nano', 'gpt-5-mini']) {
         const r = await fetch('https://api.openai.com/v1/responses', {

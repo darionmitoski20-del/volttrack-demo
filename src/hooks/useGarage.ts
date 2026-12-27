@@ -93,7 +93,7 @@ export function useUpdateGarageItem() {
     mutationFn: async ({ item, patch }: { item: GarageItem; patch: Partial<GarageInput> }) => {
       const { data, error } = await supabase.from('garage_items').update(patch as never).eq('id', item.id).select('id');
       if (error) throw error;
-      if (!data?.length) throw new Error('Only the owner can change the garage.');
+      if (!data?.length) throw new Error('Only the owner can change storage.');
       if (patch.qty != null && Number(patch.qty) !== Number(item.qty)) {
         await supabase.from('garage_moves').insert({ item_id: item.id, company_id: companyId, user_id: userId, change: Number(patch.qty) - Number(item.qty), kind: 'adjust' } as never);
       }
@@ -108,7 +108,7 @@ export function useDeleteGarageItem() {
     mutationFn: async (item: GarageItem) => {
       const { data, error } = await supabase.from('garage_items').delete().eq('id', item.id).select('id');
       if (error) throw error;
-      if (!data?.length) throw new Error('Only the owner can delete from the garage.');
+      if (!data?.length) throw new Error('Only the owner can delete from storage.');
       if (item.photo_path) {
         const { count } = await supabase.from('garage_items').select('id', { count: 'exact', head: true }).eq('photo_path', item.photo_path);
         if (!count) await supabase.storage.from(BUCKET).remove([item.photo_path]);

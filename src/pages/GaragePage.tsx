@@ -16,7 +16,7 @@ import type { GarageItem } from '@/lib/database.types';
 
 const norm = (s: string) => s.toLowerCase().replace(/["#]/g, '');
 
-/** Garage: what the owner keeps in the shop. Same page for owner (/app/garage) and employee (/me/garage). */
+/** Storage (tables and files are still named garage): what the owner keeps in the shop. Same page for owner (/app/storage) and employee (/me/storage). */
 export function GaragePage() {
   const { role } = useAuth();
   const isOwner = role === 'owner';
@@ -48,7 +48,7 @@ export function GaragePage() {
   return (
     <div className="-mx-4 -mt-5 min-h-full bg-white px-4 pb-28 pt-5 lg:mx-0 lg:mt-0 lg:rounded-2xl lg:p-6">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-[28px] font-extrabold tracking-tight text-ink">Garage</h1>
+        <h1 className="text-[28px] font-extrabold tracking-tight text-ink">Storage</h1>
         <span className="text-[13px] font-medium text-ink-muted">
           {list.length} items{lowN > 0 && <b className="text-amber-700"> · {lowN} low</b>}
         </span>
@@ -59,8 +59,8 @@ export function GaragePage() {
         <input
           value={query}
           onChange={(e) => { setQuery(e.target.value); if (asked && e.target.value !== asked.q) setAsked(null); }}
-          placeholder={isOwner ? 'Search the garage' : 'Do we have 12/2 MC 250 ft?'}
-          aria-label="Search the garage"
+          placeholder={isOwner ? 'Search storage' : 'Do we have 12/2 MC 250 ft?'}
+          aria-label="Search storage"
           className="min-w-0 flex-1 border-0 bg-transparent p-0 text-[15px] focus:outline-none focus:ring-0"
         />
         {query.trim().length >= 3 && (
@@ -100,7 +100,7 @@ export function GaragePage() {
         <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">{[0, 1, 2, 3].map((k) => <div key={k} className="aspect-square animate-pulse rounded-[18px] bg-[#f3f4f6]" />)}</div>
       ) : !list.length ? (
         <div className="mt-10 text-center">
-          <p className="text-base font-semibold text-ink">The garage is empty</p>
+          <p className="text-base font-semibold text-ink">Storage is empty</p>
           <p className="mt-1 text-sm text-ink-muted">{isOwner ? 'Take a photo of a shelf and AI lists what is on it.' : 'The owner has not added anything yet.'}</p>
         </div>
       ) : (
@@ -236,7 +236,7 @@ function ItemSheet({ item, url, isOwner, onClose }: { item: GarageItem; url?: st
           <button type="button" onClick={() => void save()} disabled={busy} className="mt-4 h-[54px] w-full rounded-2xl bg-volt-500 text-base font-bold text-ink disabled:opacity-60">{busy ? 'Saving…' : 'Save'}</button>
           <div className="mt-2 flex gap-2">
             <button type="button" onClick={() => setEdit((v) => !v)} className="h-11 flex-1 rounded-xl bg-[#f3f4f6] text-sm font-semibold text-ink">{edit ? 'Hide details' : 'Edit details'}</button>
-            <button type="button" onClick={() => { if (window.confirm(`Delete ${item.name} from the garage?`)) del.mutate(item, { onSuccess: onClose, onError: (e) => setError(errorMessage(e)) }); }} className="flex h-11 items-center gap-1.5 rounded-xl bg-red-50 px-4 text-sm font-semibold text-red-700"><Trash2 className="h-4 w-4" /> Delete</button>
+            <button type="button" onClick={() => { if (window.confirm(`Delete ${item.name} from storage?`)) del.mutate(item, { onSuccess: onClose, onError: (e) => setError(errorMessage(e)) }); }} className="flex h-11 items-center gap-1.5 rounded-xl bg-red-50 px-4 text-sm font-semibold text-red-700"><Trash2 className="h-4 w-4" /> Delete</button>
           </div>
           {(moves.data ?? []).length > 0 && (
             <div className="mt-4">
@@ -267,7 +267,7 @@ function ItemSheet({ item, url, isOwner, onClose }: { item: GarageItem; url?: st
           )}
           {error && <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
           <button type="button" onClick={doTake} disabled={take.isPending || Number(item.qty) <= 0} className="mt-3 h-[54px] w-full rounded-2xl bg-volt-500 text-base font-bold text-ink disabled:opacity-50">
-            {Number(item.qty) <= 0 ? 'None left' : take.isPending ? 'Taking…' : 'Take from garage'}
+            {Number(item.qty) <= 0 ? 'None left' : take.isPending ? 'Taking…' : 'Take from storage'}
           </button>
           <p className="mt-2 text-center text-xs text-ink-muted">The count goes down and the owner sees who took it.</p>
         </>
@@ -316,7 +316,7 @@ function AddSheet({ onClose }: { onClose: () => void }) {
   return (
     <Sheet onClose={onClose}>
       <div className="flex items-center justify-between">
-        <h2 className="text-[22px] font-extrabold text-ink">{rows.length ? `${scan.isSuccess ? 'AI found' : 'Adding'} ${rows.length} item${rows.length === 1 ? '' : 's'}` : 'Add to garage'}</h2>
+        <h2 className="text-[22px] font-extrabold text-ink">{rows.length ? `${scan.isSuccess ? 'AI found' : 'Adding'} ${rows.length} item${rows.length === 1 ? '' : 's'}` : 'Add to storage'}</h2>
         <button type="button" onClick={onClose} aria-label="Close" className="grid h-10 w-10 place-items-center rounded-full bg-[#f3f4f6] text-ink-muted"><X className="h-5 w-5" /></button>
       </div>
 
@@ -353,13 +353,13 @@ function AddSheet({ onClose }: { onClose: () => void }) {
 
       {rows.length > 0 && (
         <>
-          <label className="mt-3 block text-[13px] text-ink-muted">Where in the garage</label>
+          <label className="mt-3 block text-[13px] text-ink-muted">Where in storage</label>
           <input value={location} onChange={(e) => setLocation(e.target.value)} list="garage-places" placeholder="Shelf B" className="mt-1 h-12 w-full rounded-[14px] border border-[#e5e7eb] px-3 text-[15px]" />
           <datalist id="garage-places">{places.map((p) => <option key={p} value={p} />)}</datalist>
         </>
       )}
       {error && <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-      {rows.length > 0 && <button type="button" onClick={() => void save()} disabled={busy} className="mt-4 h-[54px] w-full rounded-2xl bg-volt-500 text-base font-bold text-ink disabled:opacity-60">{busy ? 'Saving…' : 'Add to garage'}</button>}
+      {rows.length > 0 && <button type="button" onClick={() => void save()} disabled={busy} className="mt-4 h-[54px] w-full rounded-2xl bg-volt-500 text-base font-bold text-ink disabled:opacity-60">{busy ? 'Saving…' : 'Add to storage'}</button>}
     </Sheet>
   );
 }

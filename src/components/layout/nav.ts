@@ -42,7 +42,7 @@ const OWNER_NAV: NavItem[] = [
   { to: '/app/bids', label: 'Bids', icon: FileStack, group: 'Operations' },
   { to: '/app/inspections', label: 'Inspections', icon: ClipboardCheck, group: 'Operations' },
   { to: '/app/materials', label: 'Materials', icon: Package, group: 'Operations' },
-  { to: '/app/garage', label: 'Garage', icon: Warehouse, group: 'Operations' },
+  { to: '/app/storage', label: 'Storage', icon: Warehouse, group: 'Operations' },
   { to: '/app/vehicles', label: 'Vehicles', icon: Truck, group: 'Operations' },
   { to: '/app/reports', label: 'Reports', icon: BarChart3, group: 'Insights' },
   { to: '/app/analysis', label: 'Analysis', icon: TrendingUp, group: 'Insights' },
@@ -65,7 +65,7 @@ const EMPLOYEE_NAV: NavItem[] = [
   { to: '/me/bender', label: 'Pipe Bender', icon: Ruler, group: 'Field tools' },             // [10]
   { to: '/me/vehicle', label: 'My van', icon: Truck, group: 'Field tools' },                 // [11]
   { to: '/me/ask', label: 'Ask Volt', icon: Sparkles, group: 'Field tools' },                // [12]
-  { to: '/me/garage', label: 'Garage', icon: Warehouse, group: 'Field tools' },              // [13]
+  { to: '/me/storage', label: 'Storage', icon: Warehouse, group: 'Field tools' },              // [13]
   { to: '/me/schedule', label: 'Schedule', icon: CalendarClock, group: 'Workspace' },       // [14]
 ];
 
