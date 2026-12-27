@@ -5,7 +5,8 @@ import { errorMessage } from '@/lib/supabase';
 import { downloadCsv, toCsv } from '@/lib/csv';
 import { Logo } from '@/components/layout/Logo';
 import { Button } from '@/components/ui/Button';
-import { CONTACT_EMAIL, clientRpc, day, usd, type ClientAccess, type ClientExport } from './api';
+import { ConfirmDialog } from '@/components/ui/Modal';
+import { CONTACT_EMAIL, clientRpc, day, daysLeft, daysText, usd, type ClientAccess, type ClientExport } from './api';
 
 const OWNER_TEXT = {
   trial: { title: 'Your free trial has ended', text: 'Thanks for trying VoltTracking. Contact us or pay to keep going. Your crew can work again right away.' },
@@ -94,25 +95,51 @@ export function LockedScreen({ access }: { access: ClientAccess }) {
   );
 }
 
-/** One line over the app for the owner when the trial or the payment is running out. */
+/** One line over every page for the owner: how many days of the trial are left, or that a payment is late. */
 export function AccessBanner({ access }: { access: ClientAccess }) {
   const { refresh } = useAuth();
+  const [ask, setAsk] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (access.role !== 'owner' || !access.ends_at || access.locked || access.status === 'paid') return null;
+
   const late = access.status === 'expired';
-  const left = Math.max(1, Math.ceil((new Date(access.ends_at).getTime() - Date.now()) / 86_400_000));
+  const left = Math.max(1, daysLeft(access.ends_at));
+  const soon = late || left <= 3;
+  const first = access.amount ?? 0;
+  const full = access.full_price ?? first;
+  const planName = access.plan ? access.plan[0]!.toUpperCase() + access.plan.slice(1) : 'Your';
   const pay = async () => {
     setBusy(true);
     setError(null);
-    try { await clientRpc('client_pay_demo'); await refresh(); } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
+    try { await clientRpc('client_pay_demo'); setAsk(false); await refresh(); } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
   };
   return (
-    <div className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5 text-sm lg:px-6 ${late ? 'bg-orange-100 text-orange-900' : 'bg-navy-100 text-navy-800'}`}>
-      <p>{error ?? (late
-        ? `${access.reason === 'payment' ? 'Your payment is late.' : 'Your free trial has ended.'} The app turns off on ${day(access.locks_at)}.`
-        : `Free trial: ${left === 1 ? '1 day' : `${left} days`} left.`)}</p>
-      {(late || left <= 7) && <Button size="sm" variant="primary" loading={busy} onClick={pay}>Pay {usd(access.amount ?? 0)}{access.demo ? ' (demo)' : ''}</Button>}
+    <div className={`flex items-center justify-between gap-3 px-4 py-2 text-sm lg:px-6 ${late ? 'bg-orange-100 text-orange-900' : soon ? 'bg-amber-100 text-amber-900' : 'bg-navy-100 text-navy-800'}`}>
+      <p className="min-w-0">
+        {late
+          ? <><b>{access.reason === 'payment' ? 'Your payment is late.' : 'Your free trial has ended.'}</b> The app turns off on {day(access.locks_at)}.</>
+          : <><b>{left === 1 ? 'Last day' : `${daysText(left)} left`}</b> {left === 1 ? 'of' : 'in'} your free trial.<span className="hidden sm:inline"> It ends {day(access.ends_at)}. Upgrade to keep access.</span></>}
+      </p>
+      <Button size="sm" variant="primary" className="h-10 shrink-0 lg:h-9" onClick={() => { setError(null); setAsk(true); }}>{late ? 'Pay now' : 'Upgrade'}</Button>
+      <ConfirmDialog
+        open={ask}
+        title={late ? 'Pay for VoltTracking' : 'Keep VoltTracking'}
+        message={
+          <div className="space-y-3">
+            <p><b className="text-ink">{planName} plan: {usd(first)} for {late && access.reason === 'payment' ? 'this month' : 'the first month'}.</b>{first !== full && <> After that {usd(full)} a month.</>}</p>
+            <p>Your job sites, hours and plans stay as they are. You can cancel anytime.</p>
+            {access.demo && <p>Demo: no card is asked for and nothing is charged.</p>}
+            {error && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-red-700">{error}</p>}
+          </div>
+        }
+        confirmLabel={`Pay ${usd(first)}${access.demo ? ' (demo)' : ''}`}
+        cancelLabel="Not now"
+        tone="primary"
+        loading={busy}
+        onCancel={() => setAsk(false)}
+        onConfirm={() => void pay()}
+      />
     </div>
   );
 }

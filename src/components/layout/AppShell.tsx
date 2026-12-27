@@ -7,6 +7,7 @@ import { ChatWatcher } from './ChatWatcher';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { loadAccess } from '@/features/clients/api';
 import { AccessBanner } from '@/features/clients/LockedScreen';
+import { SetupBar } from '@/components/SetupBar';
 import { ToastProvider } from '@/components/ui/Toast';
 
 /** Each new page opens at the top (not halfway down where the last long page was scrolled). */
@@ -47,6 +48,7 @@ export function AppShell() {
         <div className="flex min-w-0 flex-1 flex-col">
           <TopHeader />
           {access && <AccessBanner access={access} />}
+          <SetupBar />
           <main className="flex-1 px-4 pb-10 pt-5 lg:px-6 lg:py-6">
             <div className="mx-auto w-full max-w-6xl">
               <Outlet />

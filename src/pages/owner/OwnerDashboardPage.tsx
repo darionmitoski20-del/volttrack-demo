@@ -3,16 +3,15 @@ import { localDateKey, addDaysToKey, weekRange } from '@/lib/datetime';
 import { useCompanyContext } from '@/hooks/useCompanyContext';
 import { useEmployees, useWeeklyHoursByEmployee } from '@/hooks/useEmployees';
 import { useJobSites } from '@/hooks/useJobSites';
-import { useInvitations } from '@/hooks/useInvitations';
 import { useTimesheets } from '@/hooks/useTimesheets';
 import { useActiveWorkers } from '@/hooks/useActiveWorkers';
-import { useCompany, useBidsEnabled } from '@/hooks/useCompany';
+import { useBidsEnabled } from '@/hooks/useCompany';
 import { useEmployeeRates } from '@/hooks/useRates';
 import { useBids } from '@/hooks/useBids';
 import { useInspections } from '@/hooks/useInspections';
 import { useOwnerDashboard } from '@/hooks/useOwnerDashboard';
 import { useVehicleIssues, useVehicles, useVehicleServices, vehicleFlags } from '@/hooks/useVehicles';
-import { OnboardingChecklist, type OnboardingStep } from '@/components/OnboardingChecklist';
+import { OnboardingChecklist } from '@/components/OnboardingChecklist';
 import { ScanReceiptModal } from '@/components/forms/ScanReceiptModal';
 import { DesktopDashboard } from '@/components/dashboard/DesktopDashboard';
 import { useGarageItems, isLow } from '@/hooks/useGarage';
@@ -24,10 +23,8 @@ interface Upcoming { key: string; day: string; when: string; sort: string; title
 
 export function OwnerDashboardPage() {
   const { timezone, company: companyCtx } = useCompanyContext();
-  const company = useCompany();
   const employees = useEmployees();
   const jobSites = useJobSites();
-  const invitations = useInvitations();
   const submitted = useTimesheets(['submitted']);
   const weeklyHours = useWeeklyHoursByEmployee();
   const active = useActiveWorkers();
@@ -42,54 +39,10 @@ export function OwnerDashboardPage() {
   const garage = useGarageItems();
   const [scanOpen, setScanOpen] = useState(false);
 
-  const companyWeekMinutes = Object.values(weeklyHours.data ?? {}).reduce((a, b) => a + b, 0);
   const pendingReviews = submitted.data?.length ?? 0;
   const missing = (active.data ?? []).filter((w) => w.status === 'missing_clockout');
   const otThresholdMin = (companyCtx.overtime_alert_hours ?? 40) * 60;
   const overtimeCount = Object.values(weeklyHours.data ?? {}).filter((m) => m > otThresholdMin).length;
-
-  const steps: OnboardingStep[] = useMemo(() => {
-    const hasDetails = Boolean(company.data?.address || company.data?.phone);
-    const hasSite = (jobSites.data?.length ?? 0) > 0;
-    const hasInvite =
-      (invitations.data?.length ?? 0) > 0 || (employees.data?.length ?? 0) > 1;
-    const hasShift =
-      (active.data?.length ?? 0) > 0 || companyWeekMinutes > 0;
-    return [
-      {
-        id: 'details',
-        label: 'Add your company details',
-        description: 'Set your address and phone so they appear on reports.',
-        done: hasDetails,
-        to: '/app/settings',
-        cta: 'Add details',
-      },
-      {
-        id: 'site',
-        label: 'Create your first job site',
-        description: 'Job sites are where your crew clocks in.',
-        done: hasSite,
-        to: '/app/job-sites',
-        cta: 'Add job site',
-      },
-      {
-        id: 'invite',
-        label: 'Invite an employee',
-        description: 'Send a secure invitation link to a crew member.',
-        done: hasInvite,
-        to: '/app/employees',
-        cta: 'Invite',
-      },
-      {
-        id: 'shift',
-        label: 'Record the first shift',
-        description: 'Once an employee clocks in, hours start rolling up here.',
-        done: hasShift,
-        to: '/app/timesheets?view=shifts',
-        cta: 'View time',
-      },
-    ];
-  }, [company.data, jobSites.data, invitations.data, employees.data, active.data, companyWeekMinutes]);
 
   const today = localDateKey(new Date(), timezone);
   const in14 = addDaysToKey(today, 30);
@@ -150,8 +103,6 @@ export function OwnerDashboardPage() {
   const todayIdx = Math.round((Date.parse(today) - Date.parse(weekRange(today).weekStart)) / 86400000);
 
 
-  const setupLeft = steps.some((x) => !x.done) && !(company.isLoading || jobSites.isLoading || invitations.isLoading || employees.isLoading || active.isLoading || weeklyHours.isLoading);
-
   return (
     <div className="space-y-5">
       {/* ---------------- desktop layout ---------------- */}
@@ -168,7 +119,7 @@ export function OwnerDashboardPage() {
           bidsEnabled={bidsEnabled}
           todayIdx={todayIdx}
           onScan={() => setScanOpen(true)}
-          onboarding={setupLeft ? <OnboardingChecklist steps={steps} /> : null}
+          onboarding={<OnboardingChecklist />}
         />
       </div>
 

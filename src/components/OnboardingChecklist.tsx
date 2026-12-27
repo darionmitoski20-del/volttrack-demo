@@ -3,18 +3,13 @@ import { Check, Circle, ArrowRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Card } from '@/components/ui/Card';
 
-export interface OnboardingStep {
-  id: string;
-  label: string;
-  description: string;
-  done: boolean;
-  to: string;
-  cta: string;
-}
+import { useSetupSteps } from '@/hooks/useSetupSteps';
 
-export function OnboardingChecklist({ steps }: { steps: OnboardingStep[] }) {
+/** The full setup card on the dashboard. The other pages show the same steps in <SetupBar>. */
+export function OnboardingChecklist() {
+  const steps = useSetupSteps();
+  if (!steps) return null;
   const doneCount = steps.filter((s) => s.done).length;
-  if (doneCount === steps.length) return null;
   const next = steps.find((s) => !s.done);
 
   return (
@@ -23,7 +18,7 @@ export function OnboardingChecklist({ steps }: { steps: OnboardingStep[] }) {
         <div>
           <h2 className="text-base font-semibold text-white">Company setup</h2>
           <p className="text-sm text-navy-300">
-            {doneCount} of {steps.length} complete — finish setup to get your crew tracking time.
+            {doneCount} of {steps.length} done. After that your crew is ready to work.
           </p>
         </div>
         <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-volt-500 text-sm font-semibold text-volt-400">
@@ -50,7 +45,7 @@ export function OnboardingChecklist({ steps }: { steps: OnboardingStep[] }) {
             {!step.done && step.id === next?.id && (
               <Link
                 to={step.to}
-                className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-volt-500 px-3 py-1.5 text-xs font-semibold text-navy-900 hover:bg-volt-400"
+                className="inline-flex h-10 shrink-0 items-center gap-1 rounded-lg bg-volt-500 px-3 text-sm font-semibold text-navy-900 hover:bg-volt-400"
               >
                 {step.cta}
                 <ArrowRight className="h-3.5 w-3.5" />
