@@ -25,6 +25,7 @@
 // SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are injected automatically.
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { AsyncLocalStorage } from 'node:async_hooks';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -45,12 +46,47 @@ const CLAUDE_MODEL = Deno.env.get('ANTHROPIC_MODEL') ?? 'claude-opus-5-5';
 const PICKABLE = ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5', 'gpt-6-astra', 'gpt-6.1-sol', 'gpt-6.1-terra', 'gpt-6-luna', 'gpt-5-nano'];
 const DAILY = Number(Deno.env.get('PLAN_AI_DAILY') ?? '20');
 const DAILY_Q = 60;
-// DEMO: each visitor may spend at most this many US dollars on Ask Volt (an estimate; prices per 1M tokens, on the high side).
+// DEMO: each visitor may spend at most this many US dollars on Ask Volt (an estimate from the tokens used).
 const DEMO_USER_BUDGET_USD = 1;
-function demoCost(model: string, usage: { input_tokens?: number; output_tokens?: number } | null | undefined): number {
-  const [pin, pout] = /nano/.test(model) ? [0.1, 0.4] : /mini|terra/.test(model) ? [0.75, 3] : [2.5, 10];
-  return ((usage?.input_tokens ?? 0) * pin + (usage?.output_tokens ?? 0) * pout) / 1_000_000;
+/** List prices in US dollars per 1M tokens: input, cached input, output (developers.openai.com pricing, checked Dec 2026). First match wins. */
+const PRICES: [RegExp, number, number, number][] = [
+  [/^gpt-6-astra/, 10, 1, 50], [/^gpt-6\.1-terra/, 1, 0.05, 5], [/^gpt-6-luna/, 0.1, 0.01, 0.5], [/^gpt-6(\.\d)?-sol/, 2, 0.1, 10], [/^gpt-5\.6/, 4, 0.4, 20],
+  [/^gpt-5\.5/, 5, 0.5, 30], [/^gpt-5\.4-nano/, 0.2, 0.02, 1.25], [/^gpt-5\.4-mini/, 0.75, 0.075, 4.5], [/^gpt-5-nano/, 0.05, 0.005, 0.4], [/^gpt-5-mini/, 0.25, 0.025, 2], [/^gpt-5/, 1.25, 0.125, 10],
+  [/^gpt-4\.1-nano/, 0.1, 0.025, 0.4], [/^gpt-4\.1-mini/, 0.4, 0.1, 1.6], [/^gpt-4\.1/, 2, 0.5, 8],
+  // Claude is not switched on here; these are rough.
+  [/haiku/, 1, 0.1, 5], [/sonnet/, 3, 0.3, 15], [/opus/, 5, 0.5, 25],
+];
+type Usage = { input_tokens?: number; output_tokens?: number; input_tokens_details?: { cached_tokens?: number } } | null | undefined;
+function aiCost(model: string, usage: Usage): number {
+  const [, pin, pcached, pout] = PRICES.find(([m]) => m.test(model)) ?? [null, 10, 1, 50];  // a model we do not know counts as an expensive one
+  const cached = usage?.input_tokens_details?.cached_tokens ?? 0;
+  return (((usage?.input_tokens ?? 0) - cached) * pin + cached * pcached + (usage?.output_tokens ?? 0) * pout) / 1_000_000;
 }
+
+// ---- what the AI costs, per company ---------------------------------------------------------
+// Every AI answer for a client company goes through aiFetch, which saves its tokens and price (ai_record, migration 0074).
+// The company belongs to the request, and requests run side by side, so it travels in an AsyncLocalStorage.
+const meter = new AsyncLocalStorage<{ save?: (id: string, model: string, usage: Usage, share: number) => Promise<void> }>();
+async function aiFetch(url: string, init?: RequestInit): Promise<Response> {
+  const r = await fetch(url, init);
+  const save = meter.getStore()?.save;
+  if (!save || !r.ok) return r;
+  try {
+    const text = await r.clone().text();
+    if (url.includes('/results') || url.includes('/batches/')) {
+      for (const line of text.split('\n').filter((l) => l.includes('"succeeded"'))) {
+        const m = JSON.parse(line)?.result?.message;
+        if (m?.usage) await save(m.id, m.model, m.usage, 0.5);  // batches are half price
+      }
+    } else {
+      const o = JSON.parse(text);
+      if (o.id && o.usage && !['queued', 'in_progress'].includes(o.status)) await save(o.id, o.model ?? '', o.usage, 1);
+    }
+  } catch (e) { console.error('ai cost not saved', e); }  // counting must never break the answer
+  return r;
+}
+const kindOf = (action: string) => ['start', 'poll'].includes(action) ? 'plans' : ['ask', 'poll_ask'].includes(action) ? 'questions' : action === 'assistant' ? 'ask_volt' : 'scans';
+
 const MAX_PDF = 32 * 1024 * 1024; // OpenAI / Claude file limit
 
 const REPORT_PROMPT = `You are a senior US electrical estimator working for an ELECTRICAL contractor. The attached file
@@ -219,7 +255,7 @@ async function openaiStart(content: any[], asJson: boolean, prefer?: string): Pr
       max_output_tokens: 60000,
     };
     if (asJson) body.text = { format: { type: 'json_object' } };
-    const r = await fetch('https://api.openai.com/v1/responses', {
+    const r = await aiFetch('https://api.openai.com/v1/responses', {
       method: 'POST',
       headers: { Authorization: `Bearer ${OPENAI_KEY}`, 'content-type': 'application/json' },
       body: JSON.stringify(body),
@@ -234,7 +270,7 @@ async function openaiStart(content: any[], asJson: boolean, prefer?: string): Pr
 
 // deno-lint-ignore no-explicit-any
 async function openaiGet(id: string): Promise<any> {
-  const r = await fetch(`https://api.openai.com/v1/responses/${id}`, { headers: { Authorization: `Bearer ${OPENAI_KEY}` } });
+  const r = await aiFetch(`https://api.openai.com/v1/responses/${id}`, { headers: { Authorization: `Bearer ${OPENAI_KEY}` } });
   const out = await r.json();
   if (!r.ok) throw new Error(`OpenAI: ${out?.error?.message ?? r.status}`);
   return out;
@@ -251,7 +287,7 @@ function openaiText(out: any): string {
 
 // deno-lint-ignore no-explicit-any
 async function claude(content: any[], maxTokens: number): Promise<string> {
-  const r = await fetch('https://api.anthropic.com/v1/messages', {
+  const r = await aiFetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'x-api-key': ANTHROPIC_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
     body: JSON.stringify({ model: CLAUDE_MODEL, max_tokens: maxTokens, messages: [{ role: 'user', content }] }),
@@ -282,7 +318,7 @@ async function claudeBatchGet(id: string): Promise<string | null> {
   const out = await r.json();
   if (!r.ok) throw new Error(`Claude: ${out?.error?.message ?? r.status}`);
   if (out.processing_status !== 'ended') return null;
-  const res = await fetch(out.results_url, { headers: h });
+  const res = await aiFetch(out.results_url, { headers: h });
   const lines = (await res.text()).split('\n').filter(Boolean);
   for (const line of lines) {
     const item = JSON.parse(line);
@@ -685,7 +721,7 @@ ${isOwner ? '' : '- Never talk about pay, wages, hourly rates, labor cost or oth
 
 // ---- handler ------------------------------------------------------------------------
 
-Deno.serve(async (req) => {
+async function handle(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   try {
     const auth = req.headers.get('Authorization') ?? '';
@@ -712,6 +748,11 @@ Deno.serve(async (req) => {
     // A real client company has its own monthly allowance (client_ai, migration 0073). null = the demo.
     const { data: client, error: clientErr } = await admin.rpc('client_ai', { p_company: company_id });
     if (clientErr) throw clientErr;
+    const cost = meter.getStore();
+    if (cost && client) cost.save = async (id, model, usage, share) => {
+      const { error } = await admin.rpc('ai_record', { p_company: company_id, p_id: id, p_kind: kindOf(action), p_model: model, p_in: usage?.input_tokens ?? 0, p_out: usage?.output_tokens ?? 0, p_usd: aiCost(model, usage) * share });
+      if (error) console.error('ai_record', error.message);
+    };
     // DEMO: the link is public and the AI key is ours, so ALL visitors together share one small daily allowance.
     if (!client && !['poll', 'poll_ask', 'usage_report'].includes(action)) {
       const { data: ok, error: capErr } = await admin.rpc('demo_ai_take', { p_kind: action === 'start' ? 'plan' : 'other' });
@@ -1075,14 +1116,14 @@ Deno.serve(async (req) => {
         let turn: any[] = input;
         let ok = false;
         for (let step = 0; step < 4; step++) {
-          const r = await fetch('https://api.openai.com/v1/responses', {
+          const r = await aiFetch('https://api.openai.com/v1/responses', {
             method: 'POST',
             headers: { Authorization: `Bearer ${OPENAI_KEY}`, 'content-type': 'application/json' },
             body: JSON.stringify({ model, instructions, input: turn, tools: ASK_TOOLS, max_output_tokens: 1500, ...(/^gpt-5/.test(model) ? { reasoning: { effort: 'minimal' } } : {}) }),
           });
           const out = await r.json().catch(() => ({}));
           if (!r.ok) { lastErr = out?.error?.message ?? `HTTP ${r.status}`; break; }
-          await spend(demoCost(model, out.usage));
+          await spend(aiCost(model, out.usage));
           // deno-lint-ignore no-explicit-any
           const calls = (out.output ?? []).filter((o: any) => o.type === 'function_call');
           if (!calls.length || step === 3) { answer = openaiText(out); ok = true; break; }
@@ -1109,13 +1150,13 @@ Deno.serve(async (req) => {
         const { data: recent } = await admin.from('ai_messages').select('role, content').eq('user_id', uid).order('created_at', { ascending: false }).limit(16);
         // deno-lint-ignore no-explicit-any
         const convo = (recent ?? []).reverse().map((m: any) => `${m.role}: ${String(m.content).slice(0, 400)}`).join('\n');
-        const r = await fetch('https://api.openai.com/v1/responses', {
+        const r = await aiFetch('https://api.openai.com/v1/responses', {
           method: 'POST',
           headers: { Authorization: `Bearer ${OPENAI_KEY}`, 'content-type': 'application/json' },
           body: JSON.stringify({ model: 'gpt-5-nano', reasoning: { effort: 'minimal' }, input: `Update this short memory about a VoltTracking user (max 100 words, plain lines). Keep durable facts only: what they work on, recurring questions, preferences (language, units). Drop one-off details and anything about pay or health.\n\nOLD MEMORY:\n${mem?.summary || '(empty)'}\n\nRECENT CHAT:\n${convo}` }),
         });
         const out = await r.json().catch(() => ({}));
-        if (r.ok) await spend(demoCost('gpt-5-nano', out.usage));
+        if (r.ok) await spend(aiCost('gpt-5-nano', out.usage));
         const summary = r.ok ? openaiText(out).slice(0, 1200) : (mem?.summary ?? '');
         await admin.from('ai_memory').upsert({ user_id: uid, company_id, summary, pending: 0, updated_at: new Date().toISOString() });
       };
@@ -1140,7 +1181,7 @@ Return ONLY JSON: {"items":[{"name":"short product name an electrician would sea
 Read labels for sizes and brands. Do not invent items you cannot see. Max 20 items.`;
       let answer = ''; let lastErr = '';
       for (const model of [Deno.env.get('GARAGE_MODEL'), 'gpt-6.1-terra', 'gpt-5-mini', 'gpt-4.1-mini'].filter(Boolean) as string[]) {
-        const r = await fetch('https://api.openai.com/v1/responses', {
+        const r = await aiFetch('https://api.openai.com/v1/responses', {
           method: 'POST',
           headers: { Authorization: `Bearer ${OPENAI_KEY}`, 'content-type': 'application/json' },
           body: JSON.stringify({ model, input: [{ role: 'user', content: [{ type: 'input_image', image_url: `data:${mime};base64,${data}`, detail: 'high' }, { type: 'input_text', text: prompt }] }], text: { format: { type: 'json_object' } }, ...(/^gpt-5/.test(model) ? { reasoning: { effort: 'minimal' } } : {}) }),
@@ -1172,7 +1213,7 @@ Return ONLY JSON: {"item_ids":["id of the best match", "up to 3"],"answer":"one 
 If nothing matches, item_ids is [] and say it is not in storage. Never invent items.`;
       let answer = '';
       for (const model of ['gpt-5-nano', 'gpt-4.1-nano', 'gpt-5-mini']) {
-        const r = await fetch('https://api.openai.com/v1/responses', {
+        const r = await aiFetch('https://api.openai.com/v1/responses', {
           method: 'POST',
           headers: { Authorization: `Bearer ${OPENAI_KEY}`, 'content-type': 'application/json' },
           body: JSON.stringify({ model, input: prompt, text: { format: { type: 'json_object' } }, ...(/^gpt-5/.test(model) ? { reasoning: { effort: 'minimal' } } : {}) }),
@@ -1210,7 +1251,7 @@ If nothing matches, item_ids is [] and say it is not in storage. Never invent it
         let lastErr = '';
         const models = [Deno.env.get('VEHICLE_MODEL'), 'gpt-6.1-terra', 'gpt-5-mini', 'gpt-5-nano', 'gpt-4.1-mini'];
         for (const model of models.filter(Boolean) as string[]) {
-          const r = await fetch('https://api.openai.com/v1/responses', {
+          const r = await aiFetch('https://api.openai.com/v1/responses', {
             method: 'POST',
             headers: { Authorization: `Bearer ${OPENAI_KEY}`, 'content-type': 'application/json' },
             body: JSON.stringify({
@@ -1230,7 +1271,7 @@ If nothing matches, item_ids is [] and say it is not in storage. Never invent it
           ? { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: f.data } }
           : { type: 'image', source: { type: 'base64', media_type: f.mime, data: f.data } });
         content.push({ type: 'text', text });
-        const r = await fetch('https://api.anthropic.com/v1/messages', {
+        const r = await aiFetch('https://api.anthropic.com/v1/messages', {
           method: 'POST',
           headers: { 'x-api-key': ANTHROPIC_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
           body: JSON.stringify({ model: Deno.env.get('VEHICLE_MODEL') || 'claude-haiku-5-5', max_tokens: 600, messages: [{ role: 'user', content }] }),
@@ -1262,7 +1303,7 @@ Read measurements from the photo ONLY from a tape measure or ruler you can clear
         const content: any[] = [{ type: 'input_text', text: prompt }];
         if (img) content.push({ type: 'input_image', image_url: `data:${imgMime};base64,${img}`, detail: 'high' });
         for (const model of models.filter(Boolean) as string[]) {
-          const r = await fetch('https://api.openai.com/v1/responses', {
+          const r = await aiFetch('https://api.openai.com/v1/responses', {
             method: 'POST',
             headers: { Authorization: `Bearer ${OPENAI_KEY}`, 'content-type': 'application/json' },
             body: JSON.stringify({
@@ -1277,7 +1318,7 @@ Read measurements from the photo ONLY from a tape measure or ruler you can clear
         }
         if (!answer) return json({ error: lastErr || 'AI did not answer' }, 502);
       } else {
-        const r = await fetch('https://api.anthropic.com/v1/messages', {
+        const r = await aiFetch('https://api.anthropic.com/v1/messages', {
           method: 'POST',
           headers: { 'x-api-key': ANTHROPIC_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
           body: JSON.stringify({
@@ -1371,4 +1412,5 @@ Read measurements from the photo ONLY from a tape measure or ruler you can clear
   } catch (e) {
     return json({ error: e instanceof Error ? e.message : String(e) }, 500);
   }
-});
+}
+Deno.serve((req) => meter.run({}, () => handle(req)));

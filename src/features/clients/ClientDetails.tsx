@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import { Check, Trash2 } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { CopyButton } from '@/components/ui/CopyButton';
 import { FormField, Input, Select } from '@/components/ui/form';
 import { Modal } from '@/components/ui/Modal';
-import { ago, standing, type Client } from './admin';
+import { ago, cents, costly, setup, standing, stuck, type Client } from './admin';
 import { Switch } from './Switch';
 import { day, usd } from './api';
 
@@ -21,6 +22,10 @@ export function ClientDetails({ c, demo, busy, act, onSwitch, onClose }: { c: Cl
   const base = `${window.location.origin}${import.meta.env.BASE_URL.replace(/\/$/, '')}/c/`;
   const first = c.payments.length === 0;
 
+  const steps = setup(c.usage);
+  const paidTotal = c.payments.reduce((n, p) => n + Number(p.amount), 0);
+  const aiParts = ([['Reading plans', c.ai.plans], ['Questions about plans', c.ai.questions], ['Ask Volt', c.ai.ask_volt], ['Photos, receipts and lists', c.ai.scans]] as const).filter(([, n]) => n > 0);
+
   const setCount = (m: string) => {
     setMonths(m);
     setAmount(String(Math.round((c.next_amount + c.price * (Number(m) - 1)) * 100) / 100));
@@ -34,6 +39,34 @@ export function ClientDetails({ c, demo, busy, act, onSwitch, onClose }: { c: Cl
           <div><p className="font-medium text-ink">{standing(c)}</p><p className="text-sm text-ink-muted">Last opened: {ago(c.last_seen_at).toLowerCase()}</p></div>
           <Switch on={!c.locked} disabled={busy === c.id} label={`App for ${c.company}`} onChange={onSwitch} />
         </div>
+
+        <section>
+          <h3 className="text-base font-semibold text-ink">Set up, {steps.filter((s) => s.done).length} of 5</h3>
+          {stuck(c) && <p className="text-sm text-ink-muted">They stopped here. A short call can get them going.</p>}
+          <ul className="mt-2 divide-y divide-navy-100 text-sm">
+            {steps.map((s) => (
+              <li key={s.label} className="flex items-start gap-3 py-2">
+                {s.done ? <Check className="mt-0.5 h-4 w-4 shrink-0 text-green-700" aria-label="Done" /> : <span role="img" aria-label="Not done" className="m-0.5 mt-1 h-3 w-3 shrink-0 rounded-full border border-navy-300" />}
+                <span className="w-32 shrink-0 text-ink">{s.label}</span>
+                <span className="min-w-0 text-ink-muted">{s.done ? s.detail : 'Not yet'}</span>
+              </li>
+            ))}
+          </ul>
+          {c.usage.last_hours && <p className="mt-1 text-sm text-ink-muted">Last shift: {day(c.usage.last_hours)}</p>}
+        </section>
+
+        <section>
+          <h3 className="mb-2 text-base font-semibold text-ink">AI cost and what they pay</h3>
+          <table className="w-full text-sm">
+            <thead><tr className="text-left text-ink-muted"><th className="py-1 font-normal"><span className="sr-only">When</span></th><th className="py-1 text-right font-normal">AI costs you</th><th className="py-1 text-right font-normal">They pay</th></tr></thead>
+            <tbody className="divide-y divide-navy-100 tabular-nums text-ink">
+              <tr><td className="py-2">This month</td><td className={cn('py-2 text-right font-medium', costly(c) && 'text-red-700')}>{cents(c.ai.month)}</td><td className="py-2 text-right">{c.status === 'paid' ? usd(c.price) : c.paid_until ? 'Payment late' : 'Nothing yet'}</td></tr>
+              <tr><td className="py-2">Since the start</td><td className="py-2 text-right font-medium">{cents(c.ai.total)}</td><td className="py-2 text-right">{usd(paidTotal)}</td></tr>
+            </tbody>
+          </table>
+          {aiParts.length > 0 && <p className="mt-2 text-sm text-ink-muted">This month: {aiParts.map(([label, n], i) => `${i ? label.replace(/^(Reading|Questions|Photos)/, (w) => w.toLowerCase()) : label} ${cents(n)}`).join(', ')}.</p>}
+          {costly(c) && <p className="mt-2 text-sm text-red-700">The AI costs more than half of their {usd(c.price)} plan.</p>}
+        </section>
 
         <section className="text-sm">
           <h3 className="mb-1 text-base font-semibold text-ink">Contact</h3>

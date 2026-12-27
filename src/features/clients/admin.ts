@@ -10,10 +10,13 @@ export const adminDb = createClient(import.meta.env.VITE_SUPABASE_URL, import.me
 
 export type Status = 'trial' | 'paid' | 'expired' | 'off';
 export interface Payment { id: string; paid_at: string; amount: number; method: string; plan: string; period_start: string; period_end: string; source: 'manual' | 'stripe' | 'demo' }
+export interface Usage { sites: number; plans: number; crew: number; shifts: number; details: boolean; week_hours: number; week_people: number; last_hours: string | null }
+/** US dollars: this month, split by what it was for, and since the start. */
+export interface AiCost { month: number; total: number; plans: number; questions: number; ask_volt: number; scans: number }
 export interface Client {
   id: string; sample: boolean; company: string; contact: string; email: string; phone: string | null; plan: string; price: number; status: Status; locked: boolean;
   ends_at: string | null; locks_at: string | null; trial_started_at: string | null; trial_days: number; paid_until: string | null; discount: number; next_amount: number;
-  owner_token: string; crew_token: string; last_seen_at: string | null; created_at: string; workers: number; payments: Payment[];
+  owner_token: string; crew_token: string; last_seen_at: string | null; created_at: string; workers: number; usage: Usage; ai: AiCost; payments: Payment[];
 }
 export interface TrialRequest { id: string; created_at: string; name: string; email: string; company: string | null; phone: string | null; crew: string | null; plan: string | null }
 export interface AdminEvent { id: string; account_id: string | null; audience: 'admin' | 'client'; kind: string; title: string; message: string; read_at: string | null; created_at: string }
@@ -124,3 +127,27 @@ export function standing(c: Client): string {
   const n = Math.max(1, daysLeft(c.ends_at));
   return c.status === 'paid' ? `Paid until ${day(c.ends_at)}` : `${daysText(n)} left`;
 }
+
+/** The same five steps the owner sees in the app (hooks/useSetupSteps.ts). */
+export function setup(u: Usage): { label: string; missing: string; done: boolean; detail: string }[] {
+  const n = (k: number, one: string, many: string) => k === 1 ? `1 ${one}` : `${k} ${many}`;
+  return [
+    { label: 'Job site', missing: 'no job site yet', done: u.sites > 0, detail: n(u.sites, 'job site', 'job sites') },
+    { label: 'Plan', missing: 'no plan yet', done: u.plans > 0, detail: n(u.plans, 'plan', 'plans') },
+    { label: 'Crew', missing: 'no crew yet', done: u.crew > 0, detail: n(u.crew, 'worker', 'workers') },
+    { label: 'Hours', missing: 'no hours yet', done: u.shifts > 0, detail: u.week_hours > 0 ? `${Math.round(u.week_hours)} hours by ${n(u.week_people, 'worker', 'workers')} in the last 7 days` : 'None in the last 7 days' },
+    { label: 'Address and phone', missing: 'no address and phone yet', done: u.details, detail: 'Added' },
+  ];
+}
+
+/** On trial, opened the app at least a day ago and has not done half of the steps: they need a hand. Says where they stopped. */
+export function stuck(c: Client): string | null {
+  if (c.status !== 'trial' || c.locked || !c.trial_started_at || Date.now() - new Date(c.trial_started_at).getTime() < 86_400_000) return null;
+  const steps = setup(c.usage);
+  const done = steps.filter((s) => s.done).length;
+  return done >= 3 ? null : `Set up ${done} of 5, ${steps.find((s) => !s.done)!.missing}`;
+}
+
+/** The AI of this month eats more than half of what their plan brings in. */
+export const costly = (c: Client) => c.ai.month > c.price / 2;
+export const cents = (n: number) => n > 0 && n < 0.01 ? 'Under $0.01' : `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

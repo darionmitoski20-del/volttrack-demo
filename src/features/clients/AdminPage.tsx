@@ -12,7 +12,7 @@ import { FullPageSpinner } from '@/components/ui/Spinner';
 import { ToastProvider, useToast } from '@/components/ui/Toast';
 import { ClientDetails } from './ClientDetails';
 import { Switch } from './Switch';
-import { adminRpc, ago, standing, useDesk, type AdminEvent, type Client, type Overview, type Status, type TrialRequest } from './admin';
+import { adminRpc, ago, cents, costly, setup, standing, stuck, useDesk, type AdminEvent, type Client, type Overview, type Status, type TrialRequest } from './admin';
 import { daysLeft, usd } from './api';
 
 const STATUS: Record<Status, { label: string; tone: 'info' | 'success' | 'warning' | 'danger' }> = {
@@ -23,6 +23,7 @@ const STATUS: Record<Status, { label: string; tone: 'info' | 'success' | 'warnin
 };
 
 type Filter = 'all' | Status;
+const doneOf = (c: Client) => setup(c.usage).filter((s) => s.done).length;
 
 function Panel({ data: all, load, signOut }: { data: Overview; load: () => Promise<void>; signOut: () => Promise<void> }) {
   const { showToast } = useToast();
@@ -57,6 +58,8 @@ function Panel({ data: all, load, signOut }: { data: Overview; load: () => Promi
   const soon = useMemo(() => data.clients
     .filter((c) => !c.locked && c.ends_at && ((c.status === 'trial' && daysLeft(c.ends_at) <= 3) || c.status === 'expired'))
     .sort((a, b) => a.ends_at!.localeCompare(b.ends_at!)), [data.clients]);
+  // Trials that end soon first, then the ones that stopped in the middle of setting up.
+  const calls = useMemo(() => [...soon, ...data.clients.filter((c) => !soon.includes(c) && stuck(c))], [soon, data.clients]);
   const shown = data.clients.filter((c) => (filter === 'all' || c.status === filter)
     && `${c.company} ${c.contact} ${c.email} ${c.phone ?? ''}`.toLowerCase().includes(find.trim().toLowerCase()));
   const opened = data.clients.find((c) => c.id === openId) ?? null;
@@ -87,8 +90,8 @@ function Panel({ data: all, load, signOut }: { data: Overview; load: () => Promi
 
         {samples && <p className="rounded-xl bg-navy-100 px-4 py-3 text-sm text-navy-800">Examples for practice. These companies are made up and start over each morning.</p>}
 
-        <Card className="grid grid-cols-2 gap-y-5 p-5 sm:grid-cols-4">
-          {([['On trial', count('trial')], ['Paying', count('paid')], ['Received this month', usd(samples ? 0 : data.month_income)], ['Monthly plans', usd(monthly)]] as const).map(([label, value]) => (
+        <Card className="grid grid-cols-2 gap-x-4 gap-y-5 p-5 sm:grid-cols-3 lg:grid-cols-5">
+          {([['On trial', count('trial')], ['Paying', count('paid')], ['Received this month', usd(samples ? 0 : data.month_income)], ['Monthly plans', usd(monthly)], ['AI cost this month', cents(data.clients.reduce((n, c) => n + c.ai.month, 0))]] as const).map(([label, value]) => (
             <div key={label}><p className="text-sm text-ink-muted">{label}</p><p className="mt-0.5 text-2xl font-semibold tabular-nums text-ink">{value}</p></div>
           ))}
         </Card>
@@ -104,15 +107,15 @@ function Panel({ data: all, load, signOut }: { data: Overview; load: () => Promi
           </section>
         )}
 
-        {soon.length > 0 && (
+        {calls.length > 0 && (
           <section aria-label="Needs a call">
             <h2 className="mb-2 text-base font-semibold text-ink">Needs a call</h2>
             <Card className="divide-y divide-navy-100">
-              {soon.map((c) => (
+              {calls.map((c) => (
                 <div key={c.id} className="flex items-center justify-between gap-3 px-5 py-3">
                   <button type="button" onClick={() => setOpenId(c.id)} className="min-w-0 text-left">
                     <p className="truncate font-medium text-ink">{c.company}</p>
-                    <p className="text-sm text-ink-muted">{standing(c)}</p>
+                    <p className="text-sm text-ink-muted">{[standing(c), stuck(c)].filter(Boolean).join('. ')}</p>
                   </button>
                   {c.phone && <a href={`tel:${c.phone.replace(/[^\d+]/g, '')}`} className="shrink-0 rounded-xl border border-navy-100 px-3 py-2.5 text-sm text-ink hover:bg-navy-50">Call {c.contact.split(' ')[0]}</a>}
                 </div>
@@ -145,12 +148,12 @@ function Panel({ data: all, load, signOut }: { data: Overview; load: () => Promi
             <Card className="px-5 py-10 text-center text-sm text-ink-muted">{data.clients.length ? 'No company matches.' : 'No companies yet. Approve a request and it shows up here.'}</Card>
           ) : (
             <Card className="overflow-hidden">
-              <div className="hidden grid-cols-[2fr_1.6fr_.8fr_.7fr_1fr_auto] gap-4 border-b border-navy-100 px-5 py-3 text-sm text-ink-muted lg:grid">
-                <span>Company</span><span>Status</span><span>Plan</span><span>Workers</span><span>Last opened</span><span className="w-24">App</span>
+              <div className="hidden grid-cols-[1.7fr_1.5fr_.8fr_.6fr_.9fr_.9fr_auto] gap-4 border-b border-navy-100 px-5 py-3 text-sm text-ink-muted lg:grid">
+                <span>Company</span><span>Status</span><span>Plan</span><span>Set up</span><span>AI this month</span><span>Last opened</span><span className="w-24">App</span>
               </div>
               <ul className="divide-y divide-navy-100">
                 {shown.map((c) => (
-                  <li key={c.id} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 px-5 py-4 hover:bg-navy-50 lg:grid-cols-[2fr_1.6fr_.8fr_.7fr_1fr_auto]">
+                  <li key={c.id} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 px-5 py-4 hover:bg-navy-50 lg:grid-cols-[1.7fr_1.5fr_.8fr_.6fr_.9fr_.9fr_auto]">
                     <button type="button" onClick={() => setOpenId(c.id)} className="min-w-0 text-left">
                       <span className="block truncate font-medium text-ink underline-offset-4 hover:underline">{c.company}</span>
                       <span className="block truncate text-sm text-ink-muted">{c.contact}</span>
@@ -160,10 +163,12 @@ function Panel({ data: all, load, signOut }: { data: Overview; load: () => Promi
                       <span className="text-sm text-ink-muted">{standing(c)}</span>
                     </span>
                     <span className="order-4 col-span-2 text-sm text-ink-muted lg:hidden">
-                      <span className="capitalize">{c.plan}</span>, {c.workers === 1 ? '1 worker' : `${c.workers} workers`}, {c.last_seen_at ? `opened ${ago(c.last_seen_at).toLowerCase()}` : 'not opened yet'}
+                      <span className="capitalize">{c.plan}</span>, {c.workers === 1 ? '1 worker' : `${c.workers} workers`}, {c.last_seen_at ? `opened ${ago(c.last_seen_at).toLowerCase()}` : 'not opened yet'}<br />
+                      Set up {doneOf(c)} of 5, AI <span className={cn(costly(c) && 'font-medium text-red-700')}>{cents(c.ai.month)}</span> this month
                     </span>
-                    <span className="hidden text-sm capitalize text-ink lg:block">{c.plan}</span>
-                    <span className="hidden text-sm tabular-nums text-ink lg:block">{c.workers}</span>
+                    <span className="hidden text-sm lg:block"><span className="block capitalize text-ink">{c.plan}</span><span className="block text-ink-muted">{c.workers === 1 ? '1 worker' : `${c.workers} workers`}</span></span>
+                    <span className="hidden text-sm tabular-nums text-ink lg:block">{doneOf(c)} of 5</span>
+                    <span className={cn('hidden text-sm tabular-nums lg:block', costly(c) ? 'font-medium text-red-700' : 'text-ink')}>{cents(c.ai.month)}</span>
                     <span className="hidden text-sm text-ink lg:block">{ago(c.last_seen_at)}</span>
                     <span className="order-2 lg:order-none lg:w-24"><Switch on={!c.locked} disabled={busy === c.id} label={`App for ${c.company}`} onChange={() => setAsking(c)} /></span>
                   </li>

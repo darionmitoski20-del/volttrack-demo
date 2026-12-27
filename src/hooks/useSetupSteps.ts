@@ -28,7 +28,7 @@ export function useSetupSteps(): SetupStep[] | null {
         supabase.from('job_sites').select('id').eq('company_id', companyId).neq('status', 'bid').order('created_at').limit(1),
         supabase.from('plan_versions').select('id', count).eq('company_id', companyId),
         supabase.from('company_members').select('user_id', count).eq('company_id', companyId).eq('role', 'employee'),
-        supabase.from('invitations').select('id', count).eq('company_id', companyId),
+        supabase.from('employee_invitations').select('id', count).eq('company_id', companyId),
         supabase.from('time_entries').select('id', count).eq('company_id', companyId),
         supabase.from('companies').select('address, phone').eq('id', companyId).maybeSingle(),
       ]);
