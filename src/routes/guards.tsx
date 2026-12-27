@@ -23,7 +23,7 @@ export function RequireCompany() {
   const { membership, loading, session, access } = useAuth();
   if (loading) return <FullPageSpinner />;
   if (access?.locked) return <LockedScreen access={access} />;
-  if (!membership && session?.user.is_anonymous) return <DemoRejoin />;
+  if (!membership && (session?.user.is_anonymous || savedLink())) return <DemoRejoin />;
   if (!membership) return <Navigate to="/create-company" replace />;
   return <Outlet />;
 }

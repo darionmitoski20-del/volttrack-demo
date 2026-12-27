@@ -8,11 +8,15 @@
 //   action "delete_account" (owner) : ends the plan now, removes the files, then deletes the company and its logins
 //   action "portal"   (owner)  : Stripe customer portal (change card, cancel), returns { url }
 //
+//   Stripe webhook (header stripe-signature): a paid invoice turns the company on for a month, also every next month.
+//     Events: invoice.paid, invoice.payment_failed, customer.subscription.updated, customer.subscription.deleted
+//
 // Deploy via the Supabase Dashboard: Edge Functions -> billing -> Code -> paste -> Deploy.
 // "Verify JWT with legacy secret" must be OFF (this function checks the user itself).
 //
 // Secrets (Edge Functions -> Secrets):
-//   STRIPE_SECRET_KEY  - Stripe secret key (sk_test_… for testing)
+//   STRIPE_SECRET_KEY      - Stripe secret key (sk_test_… for testing)
+//   STRIPE_WEBHOOK_SECRET  - signing secret of the webhook (whsec_…)
 // SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are injected automatically.
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -26,6 +30,7 @@ const SB_URL = Deno.env.get('SUPABASE_URL')!;
 const SB_ANON = Deno.env.get('SUPABASE_ANON_KEY')!;
 const SB_SERVICE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const STRIPE_KEY = Deno.env.get('STRIPE_SECRET_KEY') ?? '';
+const HOOK_SECRET = Deno.env.get('STRIPE_WEBHOOK_SECRET') ?? '';
 
 // The packages. Prices in US cents, per month. A year costs 10 months.
 // Keep in step with src/components/settings/BillingCard.tsx and PLANS in the website's main.js.
@@ -70,6 +75,13 @@ async function offerCoupon(interval: 'month' | 'year'): Promise<string> {
   return o.id;
 }
 
+/** A one-time discount of this many percent. */
+async function percentCoupon(percent: number): Promise<string> {
+  const id = `vt_once_${percent}`;
+  try { await stripe(`coupons/${id}`); } catch { await stripe('coupons', { id, name: `${percent}% off this payment`, percent_off: String(percent), duration: 'once' }); }
+  return id;
+}
+
 /** Every file under these folders of a storage bucket. */
 // deno-lint-ignore no-explicit-any
 async function removeFolder(admin: any, bucket: string, folder: string): Promise<void> {
@@ -92,9 +104,67 @@ const LIVE = ['active', 'trialing', 'past_due', 'unpaid', 'incomplete', 'paused'
 
 const iso = (s?: number | null) => (s ? new Date(s * 1000).toISOString() : null);
 
-Deno.serve(async (req) => {
+/** True only for a message that Stripe signed with our secret in the last 5 minutes. */
+async function signed(raw: string, header: string): Promise<boolean> {
+  if (!HOOK_SECRET) return false;
+  const parts = header.split(',').map((x) => x.split('=') as [string, string]);
+  const time = parts.find(([k]) => k === 't')?.[1] ?? '';
+  if (Math.abs(Date.now() / 1000 - Number(time)) > 300) return false;
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', enc.encode(HOOK_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const want = [...new Uint8Array(await crypto.subtle.sign('HMAC', key, enc.encode(`${time}.${raw}`)))].map((x) => x.toString(16).padStart(2, '0')).join('');
+  return parts.some(([k, v]) => {
+    if (k !== 'v1' || v.length !== want.length) return false;
+    let diff = 0;
+    for (let i = 0; i < want.length; i++) diff |= want.charCodeAt(i) ^ v.charCodeAt(i);
+    return diff === 0;
+  });
+}
+
+/** Saves one paid Stripe invoice. The database ignores an invoice it already has. */
+// deno-lint-ignore no-explicit-any
+async function saveInvoice(admin: any, inv: any): Promise<boolean> {
+  const subId = inv.subscription ?? inv.parent?.subscription_details?.subscription;
+  if (!subId || inv.status !== 'paid') return false;
+  const sub = await stripe(`subscriptions/${typeof subId === 'string' ? subId : subId.id}`);
+  const company = sub.metadata?.company_id;
+  if (!company) return false;
+  const { data: real } = await admin.rpc('real_company', { p_company: company });
+  if (real !== true) return false;
+  const year = sub.items?.data?.[0]?.price?.recurring?.interval === 'year';
+  const { error } = await admin.rpc('client_paid_card', {
+    p_company: company, p_invoice: inv.id, p_amount: (inv.amount_paid ?? 0) / 100, p_months: year ? 12 : 1,
+    p_customer: typeof sub.customer === 'string' ? sub.customer : sub.customer?.id ?? null, p_subscription: sub.id,
+  });
+  if (error) throw error;
+  return true;
+}
+
+// deno-lint-ignore no-explicit-any
+async function webhook(admin: any, raw: string): Promise<Response> {
+  const e = JSON.parse(raw);
+  const o = e.data?.object ?? {};
+  if (e.type === 'invoice.paid') await saveInvoice(admin, o);
+  if (e.type === 'invoice.payment_failed') {
+    const subId = o.subscription ?? o.parent?.subscription_details?.subscription;
+    if (subId) { const { error } = await admin.rpc('client_card_failed', { p_subscription: subId, p_invoice: o.id }); if (error) throw error; }
+  }
+  if (e.type === 'customer.subscription.updated' || e.type === 'customer.subscription.deleted') {
+    const gone = e.type === 'customer.subscription.deleted';
+    await admin.from('company_billing').update({ cancel_at_period_end: gone || !!o.cancel_at_period_end || !!o.cancel_at, ...(gone ? { stripe_subscription_id: null } : {}) }).eq('stripe_subscription_id', o.id);
+  }
+  return json({ received: true });
+}
+
+export async function handler(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   try {
+    const signature = req.headers.get('stripe-signature');
+    if (signature) {
+      const raw = await req.text();
+      if (!(await signed(raw, signature))) return json({ error: 'Bad signature' }, 400);
+      return await webhook(createClient(SB_URL, SB_SERVICE), raw);
+    }
     const auth = req.headers.get('Authorization') ?? '';
     const userClient = createClient(SB_URL, SB_ANON, { global: { headers: { Authorization: auth } } });
     const { data: u } = await userClient.auth.getUser();
@@ -104,25 +174,32 @@ Deno.serve(async (req) => {
     const body = await req.json();
     const { company_id, action } = body;
     const { data: member } = await admin.from('company_members').select('role')
-      .eq('company_id', company_id).eq('user_id', u.user.id).eq('status', 'active').maybeSingle();
+      .eq('company_id', company_id).eq('user_id', u.user.id).in('status', ['active', 'locked']).maybeSingle();  // 'locked': turned off, but can pay
     if (!member) return json({ error: 'Not a member of this company' }, 403);
     if (member.role !== 'owner') return json({ error: 'Only the owner can manage the plan' }, 403);
     if (company_id === DEMO_COMPANY) return json({ error: 'This is the demo. It has no real plan or account.' }, 403);
-    if (!STRIPE_KEY && action !== 'delete_account') return json({ error: 'STRIPE_SECRET_KEY is not set on the server' }, 500);
+    if (!STRIPE_KEY && action !== 'delete_account') return json({ error: 'Card payments are not open yet. Write to contact@volttracking.app and we will help you right away.' }, 503);
+    const { data: client } = await admin.rpc('client_checkout', { p_company: company_id });  // null = not a client company
 
     const { data: billing } = await admin.from('company_billing').select('*').eq('company_id', company_id).maybeSingle();
 
     // ------------------------------------------------------------------ open Checkout
     if (action === 'checkout') {
-      const plan = PLANS[body.plan];
+      const planId = client?.plan ?? body.plan;
+      const plan = PLANS[planId];
       if (!plan) return json({ error: 'Unknown plan' }, 400);
-      const interval = body.interval === 'year' ? 'year' : 'month';
+      const interval = !client && body.interval === 'year' ? 'year' : 'month';
       const back = typeof body.return_url === 'string' && /^https?:\/\//.test(body.return_url) ? body.return_url : null;
       if (!back) return json({ error: 'return_url is required' }, 400);
       const sep = back.includes('?') ? '&' : '?';
 
       // Already paying: change the package in the portal instead of a second subscription.
       if (billing?.stripe_subscription_id && ['active', 'trialing', 'past_due'].includes(billing.status)) {
+        // A client whose card failed fixes the card instead of paying twice.
+        if (client && billing.status === 'past_due' && billing.stripe_customer_id) {
+          const s = await stripe('billing_portal/sessions', { customer: billing.stripe_customer_id, return_url: back });
+          return json({ url: s.url });
+        }
         return json({ error: 'You already have a plan. Use "Manage billing" to change or cancel it.' }, 409);
       }
 
@@ -131,9 +208,9 @@ Deno.serve(async (req) => {
         mode: 'subscription',
         client_reference_id: company_id,
         'metadata[company_id]': company_id,
-        'metadata[plan]': body.plan,
+        'metadata[plan]': planId,
         'subscription_data[metadata][company_id]': company_id,
-        'subscription_data[metadata][plan]': body.plan,
+        'subscription_data[metadata][plan]': planId,
         'line_items[0][quantity]': '1',
         'line_items[0][price_data][currency]': 'usd',
         'line_items[0][price_data][unit_amount]': String(interval === 'year' ? plan.price * 10 : plan.price),
@@ -146,10 +223,11 @@ Deno.serve(async (req) => {
         cancel_url: `${back}${sep}billing=cancel`,
       };
       // First month 50% off, only for a company that never had a plan. (Stripe takes a discount or a promo code box, not both.)
-      if (!billing) p['discounts[0][coupon]'] = await offerCoupon(interval);
+      if (client) { if (client.percent > 0) p['discounts[0][coupon]'] = await percentCoupon(client.percent); }
+      else if (!billing) p['discounts[0][coupon]'] = await offerCoupon(interval);
       else p.allow_promotion_codes = 'true';
       if (billing?.stripe_customer_id) p.customer = billing.stripe_customer_id;
-      else if (company?.email) p.customer_email = company.email;
+      else if (client?.email || company?.email) p.customer_email = client?.email || company!.email;
       const session = await stripe('checkout/sessions', p);
       return json({ url: session.url });
     }
@@ -163,11 +241,15 @@ Deno.serve(async (req) => {
         const s = await stripe(`checkout/sessions/${body.session_id}`, { 'expand[]': 'subscription' }, 'GET');
         if (s.client_reference_id !== company_id) return json({ error: 'This payment belongs to another company' }, 403);
         sub = s.subscription;
+        if (client) {
+          if (s.payment_status === 'paid' && s.invoice) await saveInvoice(admin, await stripe(`invoices/${typeof s.invoice === 'string' ? s.invoice : s.invoice.id}`));
+          return json({ ok: true, paid: s.payment_status === 'paid' });
+        }
         customer = s.customer ?? customer;
       } else if (billing?.stripe_subscription_id) {
         sub = await stripe(`subscriptions/${billing.stripe_subscription_id}`, undefined, 'GET');
       }
-      if (!sub) return json({ billing });
+      if (!sub || client) return json({ billing });
 
       const planId = sub.metadata?.plan ?? billing?.plan;
       const plan = PLANS[planId];
@@ -248,4 +330,5 @@ Deno.serve(async (req) => {
   } catch (e) {
     return json({ error: e instanceof Error ? e.message : String(e) }, 500);
   }
-});
+}
+Deno.serve(handler);

@@ -709,8 +709,11 @@ Deno.serve(async (req) => {
     const action = body.action ?? 'images';
     const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
 
+    // A real client company has its own monthly allowance (client_ai, migration 0073). null = the demo.
+    const { data: client, error: clientErr } = await admin.rpc('client_ai', { p_company: company_id });
+    if (clientErr) throw clientErr;
     // DEMO: the link is public and the AI key is ours, so ALL visitors together share one small daily allowance.
-    if (!['poll', 'poll_ask', 'usage_report'].includes(action)) {
+    if (!client && !['poll', 'poll_ask', 'usage_report'].includes(action)) {
       const { data: ok, error: capErr } = await admin.rpc('demo_ai_take', { p_kind: action === 'start' ? 'plan' : 'other' });
       if (capErr || ok !== true) return json({ error: 'The demo has used its AI for today. Please try again tomorrow.' }, 429);
     }
@@ -902,6 +905,12 @@ Deno.serve(async (req) => {
       const { count } = await admin.from('plan_ai_questions').select('id', { count: 'exact', head: true })
         .eq('company_id', company_id).gte('created_at', since);
       if ((count ?? 0) >= DAILY_Q) return json({ error: `Daily question limit reached (${DAILY_Q}).` }, 429);
+      if (client?.questions) {
+        const d = new Date();
+        const { count: month } = await admin.from('plan_ai_questions').select('id', { count: 'exact', head: true })
+          .eq('company_id', company_id).gte('created_at', new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)).toISOString());
+        if ((month ?? 0) >= client.questions) return json({ error: `Your plan has ${client.questions} plan questions a month and they are used. A bigger plan has more.` }, 402);
+      }
       const { data: rep } = await admin.from('plan_ai_pages').select('job_site_id, file_id, result').eq('version_id', version_id)
         .eq('page', 0).eq('company_id', company_id).maybeSingle();
       if (!rep) return json({ error: 'Read the plan with AI first' }, 400);
@@ -1007,8 +1016,10 @@ Deno.serve(async (req) => {
       const imageMime = String(body.image_mime ?? 'image/jpeg');
       const imagePath = typeof body.image_path === 'string' && body.image_path.startsWith(`${uid}/`) ? body.image_path : null;
       if (!text && !image) return json({ error: 'Write a question' }, 400);
-      const { data: spentNow } = await admin.rpc('demo_ai_spent', { p_user: uid });
-      if (Number(spentNow ?? 0) >= DEMO_USER_BUDGET_USD) return json({ error: `You have used the $${DEMO_USER_BUDGET_USD} of AI that the demo gives each visitor. Thank you for trying it!` }, 429);
+      if (client && Number(client.left) <= 0) return json({ error: 'Your company used all of its Ask Volt for this month. Write to contact@volttracking.app if you need more.' }, 429);
+      const spend = (usd: number) => client ? admin.rpc('client_ai', { p_company: company_id, p_add: usd }) : admin.rpc('demo_ai_add', { p_user: uid, p_usd: usd });
+      const { data: spentNow } = client ? { data: 0 } : await admin.rpc('demo_ai_spent', { p_user: uid });
+      if (!client && Number(spentNow ?? 0) >= DEMO_USER_BUDGET_USD) return json({ error: `You have used the $${DEMO_USER_BUDGET_USD} of AI that the demo gives each visitor. Thank you for trying it!` }, 429);
       if (image && image.length > 14_000_000) return json({ error: 'The photo is too big' }, 400);
       if (image && !/^image\/(png|jpe?g|webp|gif)$/.test(imageMime)) return json({ error: 'Use a JPG or PNG photo' }, 400);
 
@@ -1071,7 +1082,7 @@ Deno.serve(async (req) => {
           });
           const out = await r.json().catch(() => ({}));
           if (!r.ok) { lastErr = out?.error?.message ?? `HTTP ${r.status}`; break; }
-          await admin.rpc('demo_ai_add', { p_user: uid, p_usd: demoCost(model, out.usage) });
+          await spend(demoCost(model, out.usage));
           // deno-lint-ignore no-explicit-any
           const calls = (out.output ?? []).filter((o: any) => o.type === 'function_call');
           if (!calls.length || step === 3) { answer = openaiText(out); ok = true; break; }
@@ -1104,7 +1115,7 @@ Deno.serve(async (req) => {
           body: JSON.stringify({ model: 'gpt-5-nano', reasoning: { effort: 'minimal' }, input: `Update this short memory about a VoltTracking user (max 100 words, plain lines). Keep durable facts only: what they work on, recurring questions, preferences (language, units). Drop one-off details and anything about pay or health.\n\nOLD MEMORY:\n${mem?.summary || '(empty)'}\n\nRECENT CHAT:\n${convo}` }),
         });
         const out = await r.json().catch(() => ({}));
-        if (r.ok) await admin.rpc('demo_ai_add', { p_user: uid, p_usd: demoCost('gpt-5-nano', out.usage) });
+        if (r.ok) await spend(demoCost('gpt-5-nano', out.usage));
         const summary = r.ok ? openaiText(out).slice(0, 1200) : (mem?.summary ?? '');
         await admin.from('ai_memory').upsert({ user_id: uid, company_id, summary, pending: 0, updated_at: new Date().toISOString() });
       };

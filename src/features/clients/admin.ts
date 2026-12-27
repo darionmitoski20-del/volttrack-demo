@@ -11,7 +11,7 @@ export const adminDb = createClient(import.meta.env.VITE_SUPABASE_URL, import.me
 export type Status = 'trial' | 'paid' | 'expired' | 'off';
 export interface Payment { id: string; paid_at: string; amount: number; method: string; plan: string; period_start: string; period_end: string; source: 'manual' | 'stripe' | 'demo' }
 export interface Client {
-  id: string; company: string; contact: string; email: string; phone: string | null; plan: string; price: number; status: Status; locked: boolean;
+  id: string; sample: boolean; company: string; contact: string; email: string; phone: string | null; plan: string; price: number; status: Status; locked: boolean;
   ends_at: string | null; locks_at: string | null; trial_started_at: string | null; trial_days: number; paid_until: string | null; discount: number; next_amount: number;
   owner_token: string; crew_token: string; last_seen_at: string | null; created_at: string; workers: number; payments: Payment[];
 }
@@ -23,6 +23,14 @@ export async function adminRpc<T = unknown>(name: string, args?: Record<string, 
   const { data, error } = await adminDb.rpc(name, args);
   if (error) throw error;
   return data as T;
+}
+
+async function ensureSession() {
+  const { data } = await adminDb.auth.getUser();   // the nightly clean-up removes old sessions
+  if (data.user) return;
+  await adminDb.auth.signOut({ scope: 'local' });
+  const { error } = await adminDb.auth.signInAnonymously();
+  if (error) throw error;
 }
 
 /** The administrator's session and everything the panel shows. */
@@ -69,17 +77,22 @@ export function useDesk() {
   const signIn = useCallback(async (user: string, password: string) => {
     setError(null);
     try {
-      let { data: d } = await adminDb.auth.getUser();   // the demo removes old sessions each night
-      if (!d.user) {
-        await adminDb.auth.signOut({ scope: 'local' });
-        const res = await adminDb.auth.signInAnonymously();
-        if (res.error) throw res.error;
-        d = { user: res.data.user! };
-      }
+      await ensureSession();
       if (!(await adminRpc<boolean>('admin_login', { p_user: user, p_password: password }))) { setError('Wrong user name or password.'); return; }
       setSession((await adminDb.auth.getSession()).data.session);
       await load();
     } catch (e) { setError(errorMessage(e, 'Could not sign in.')); }
+  }, [load]);
+  /** One-time code from the setup link: the administrator chooses his own password. */
+  const setPassword = useCallback(async (code: string, password: string): Promise<boolean> => {
+    setError(null);
+    try {
+      await ensureSession();
+      await adminRpc('admin_set_password', { p_code: code, p_old: null, p_new: password });
+      setSession((await adminDb.auth.getSession()).data.session);
+      await load();
+      return true;
+    } catch (e) { setError(errorMessage(e, 'Could not save the password.')); return false; }
   }, [load]);
   const signOut = useCallback(async () => {
     await adminRpc('admin_logout').catch(() => undefined);
@@ -87,7 +100,7 @@ export function useDesk() {
     setData(null); setRefused(false); setError(null);
   }, []);
 
-  return { session, data, refused, error, load, signIn, signOut };
+  return { session, data, refused, error, load, signIn, setPassword, signOut };
 }
 
 export function ago(s: string | null): string {

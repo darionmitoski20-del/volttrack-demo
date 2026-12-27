@@ -8,6 +8,7 @@ export interface ClientAccess {
   locked: boolean;
   demo: boolean;
   // owner only
+  company_id?: string;
   reason?: 'off' | 'payment' | 'trial';
   plan?: string;
   amount?: number;
@@ -27,6 +28,42 @@ export async function clientRpc<T>(name: string, args?: Record<string, unknown>)
   if (error) throw error;
   return data as T;
 }
+
+async function callFunction<T>(name: string, body: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase.functions.invoke(name, { body });
+  if (error) {
+    // The function's own words are in the response body.
+    const own = await (error as { context?: Response }).context?.json?.().catch(() => null) as { error?: string } | null | undefined;
+    throw new Error(own?.error ?? 'No connection. Please try again.');
+  }
+  return data as T;
+}
+/** Name + PIN of a real company's people (function client-login). */
+export const callLogin = <T,>(body: Record<string, unknown>) => callFunction<T>('client-login', body);
+
+/** Made-up company: marks the month as paid and returns true. Real company: goes to Stripe's page and returns false. */
+export async function payNow(access: ClientAccess): Promise<boolean> {
+  if (access.demo) { await clientRpc('client_pay_demo'); return true; }
+  const { url } = await callFunction<{ url: string }>('billing', { action: 'checkout', company_id: await myCompany(), return_url: `${window.location.origin}/app` });
+  window.location.assign(url);
+  return false;
+}
+/** Back from Stripe: the payment is saved right away, without waiting for Stripe's own message to our server. */
+export async function confirmPayment(): Promise<boolean> {
+  const params = new URLSearchParams(window.location.search);
+  const session = params.get('session_id');
+  if (!params.has('billing')) return false;
+  window.history.replaceState(null, '', window.location.pathname);
+  if (params.get('billing') !== 'success' || !session) return false;
+  await callFunction('billing', { action: 'sync', company_id: await myCompany(), session_id: session });
+  return true;
+}
+async function myCompany(): Promise<string> {
+  const id = (await clientRpc<ClientAccess | null>('client_access'))?.company_id;
+  if (!id) throw new Error('Please open your company link again.');
+  return id;
+}
+export const linkUrl = (token: string) => `${window.location.origin}${import.meta.env.BASE_URL.replace(/\/$/, '')}/c/${token}`;
 
 /** Never stops the app from opening: if the question fails, the server rules still decide what can be seen. */
 export async function loadAccess(): Promise<ClientAccess | null> {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CreditCard, Download, Lock, Mail } from 'lucide-react';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { errorMessage } from '@/lib/supabase';
@@ -6,13 +6,24 @@ import { downloadCsv, toCsv } from '@/lib/csv';
 import { Logo } from '@/components/layout/Logo';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/Modal';
-import { CONTACT_EMAIL, clientRpc, day, daysLeft, daysText, saveLink, usd, type ClientAccess, type ClientExport } from './api';
+import { CONTACT_EMAIL, clientRpc, confirmPayment, day, daysLeft, daysText, payNow, saveLink, usd, type ClientAccess, type ClientExport } from './api';
 
 const OWNER_TEXT = {
   trial: { title: 'Your free trial has ended', text: 'Thanks for trying VoltTracking. Contact us or pay to keep going. Your crew can work again right away.' },
   payment: { title: 'Your plan needs a payment', text: 'The last monthly payment did not come through. Pay now and your crew can work again right away.' },
   off: { title: 'VoltTracking is turned off', text: 'Contact us to turn it back on for your company.' },
 } as const;
+
+/** The owner came back from Stripe's page: save the payment and open the app. */
+function usePaymentReturn(onError: (m: string) => void) {
+  const { refresh } = useAuth();
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    confirmPayment().then((paid) => { if (paid) void refresh(); }).catch((e) => onError(errorMessage(e, 'Your payment is on its way. This page opens by itself in a minute.')));
+  }, [refresh, onError]);
+}
 
 /** Shown instead of the whole app while the company is turned off. */
 export function LockedScreen({ access }: { access: ClientAccess }) {
@@ -21,6 +32,8 @@ export function LockedScreen({ access }: { access: ClientAccess }) {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const owner = access.role === 'owner';
+
+  usePaymentReturn(setError);
 
   // Opens by itself when the administrator turns it on.
   useEffect(() => {
@@ -35,7 +48,7 @@ export function LockedScreen({ access }: { access: ClientAccess }) {
     setError(null);
     try { await job(); } catch (e) { setError(errorMessage(e)); } finally { setBusy(null); }
   };
-  const pay = () => run('pay', async () => { await clientRpc('client_pay_demo'); await refresh(); });
+  const pay = () => run('pay', async () => { if (await payNow(access)) await refresh(); });
   const save = () => run('save', async () => {
     const d = await clientRpc<ClientExport>('client_export');
     const name = d.company.replace(/[^\w]+/g, '-').toLowerCase();
@@ -107,6 +120,7 @@ export function AccessBanner({ access }: { access: ClientAccess }) {
   const [ask, setAsk] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  usePaymentReturn(setError);
   if (access.role !== 'owner' || !access.ends_at || access.locked || access.status === 'paid') return null;
 
   const late = access.status === 'expired';
@@ -118,7 +132,7 @@ export function AccessBanner({ access }: { access: ClientAccess }) {
   const pay = async () => {
     setBusy(true);
     setError(null);
-    try { await clientRpc('client_pay_demo'); setAsk(false); await refresh(); } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
+    try { if (await payNow(access)) { setAsk(false); await refresh(); } } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
   };
   return (
     <div className={`flex items-center justify-between gap-3 px-4 py-2 text-sm lg:px-6 ${late ? 'bg-orange-100 text-orange-900' : soon ? 'bg-amber-100 text-amber-900' : 'bg-navy-100 text-navy-800'}`}>

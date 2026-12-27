@@ -3,6 +3,8 @@
 //   { action: 'key' }                    -> { key }  public push key, used by the app to turn on phone alerts
 //   { action: 'deliver', id, secret }    called by the database trigger (migration 0062) for every new notification
 //   { action: 'feedback', id, secret }   called by send_feedback (migration 0071): emails one message to our mailbox
+//   { action: 'client_event', id, secret } called for client companies (migration 0073): the welcome mail with the links,
+//                                        reminders to the owner, and news for our own mailbox
 //   { action: 'sample', secret }         sends the hours reminder to our own mailbox, to see how it looks (kind: 'inspection' for the other one)
 //
 // Secrets: RESEND_API_KEY (already set for the website forms). The push keys make themselves on first use
@@ -51,11 +53,11 @@ function target(type: string, owner: boolean): { path: string; button: string } 
   return { path: owner ? '/app' : '/me', button: 'Open VoltTracking' };
 }
 
-async function sendEmail(to: string, company: string, n: { title: string; message: string }, t: { path: string; button: string }): Promise<boolean> {
+async function sendEmail(to: string, company: string, n: { title: string; message: string }, t: { path: string; button: string }, opt: { why?: string; more?: string; moreHtml?: string; subject?: string } = {}): Promise<boolean> {
   const key = Deno.env.get('RESEND_API_KEY');
   if (!key) return false;
   const url = APP + t.path;
-  const why = `You got this email because you are on the ${company} crew in VoltTracking.`;
+  const why = opt.why ?? `You got this email because you are on the ${company} crew in VoltTracking.`;
   const html = `<!doctype html><html><body style="margin:0;background:#f4f4f2;padding:24px 12px;font-family:Arial,Helvetica,sans-serif;color:#1b1e21">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center">
 <table role="presentation" width="100%" style="max-width:520px;background:#ffffff;border-radius:14px;overflow:hidden" cellspacing="0" cellpadding="0">
@@ -65,10 +67,11 @@ async function sendEmail(to: string, company: string, n: { title: string; messag
 <h1 style="margin:0 0 12px;font-size:22px;line-height:1.3">${esc(n.title)}</h1>
 <p style="margin:0 0 24px">${esc(n.message)}</p>
 <a href="${url}" style="background:#f5c400;color:#0d1526;text-decoration:none;font-weight:bold;padding:13px 22px;border-radius:8px;display:inline-block">${t.button}</a>
+${opt.moreHtml ?? ''}
 </td></tr>
 <tr><td style="padding:14px 26px;background:#f8f8f6;color:#6b7280;font-size:12px">${esc(why)}</td></tr>
 </table></td></tr></table></body></html>`;
-  const body = JSON.stringify({ from: FROM, to: [to], subject: `${n.title} (${company})`, html, text: `${n.title}\n\n${n.message}\n\n${t.button}: ${url}\n\n${why}` });
+  const body = JSON.stringify({ from: FROM, to: [to], reply_to: OUR_MAILBOX, subject: opt.subject ?? `${n.title} (${company})`, html, text: `${n.title}\n\n${n.message}\n\n${t.button}: ${url}\n\n${opt.more ? `${opt.more}\n\n` : ''}${why}` });
   // A whole crew at once can hit Resend's per-second limit: try again a little later.
   for (let i = 0; i < 5; i++) {
     const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body });
@@ -133,6 +136,31 @@ export async function handler(req: Request): Promise<Response> {
       if (!r.ok) { console.error('feedback email', r.status, (await r.text()).slice(0, 200)); return json({ ok: false }, 502); }
       await db.from('feedback').update({ emailed_at: new Date().toISOString() }).eq('id', f.id);
       return json({ ok: true, mailed: true });
+    }
+    if (body.action === 'client_event' && typeof body.id === 'string') {
+      const { data: e, error: ee } = await db.from('client_events').select('id, audience, kind, title, message, emailed_at, account:client_accounts(sample, contact_name, email, phone, owner_token, crew_token, company:companies(name))').eq('id', body.id).maybeSingle();
+      if (ee) throw ee;
+      const a = e?.account as unknown as { sample: boolean; contact_name: string; email: string; phone: string | null; owner_token: string; crew_token: string; company: { name: string } } | null;
+      if (!e || !a || e.emailed_at || a.sample || /\.example$/.test(a.email)) return json({ ok: true, skipped: true });
+      const company = a.company.name;
+      const owner = { path: `/c/${a.owner_token}`, button: 'Open VoltTracking' };
+      let ok: boolean;
+      if (e.audience === 'admin') {
+        ok = await sendEmail(OUR_MAILBOX, company, { title: e.title, message: `${e.message} ${[a.contact_name, a.email, a.phone].filter(Boolean).join(', ')}`.trim() }, { path: '', button: 'VoltTracking' }, { why: 'Sent to you as the administrator of VoltTracking.', subject: e.title });
+      } else if (e.kind === 'welcome') {
+        const crew = `${APP}/c/${a.crew_token}`;
+        const first = a.contact_name.split(' ')[0];
+        ok = await sendEmail(a.email, company, { title: `${first ? `${first}, your` : 'Your'} VoltTracking account is ready`, message: 'Open it with the button below, enter your name and choose a 4-digit PIN. Your 14 free days start then. No credit card is needed.' }, owner, {
+          why: 'You got this email because you asked for a VoltTracking free trial. The button is your private owner link, so please do not share it.',
+          subject: `VoltTracking is ready for ${company}`,
+          more: `For your crew, send them this link instead: ${crew}\n\nQuestions? Just reply to this email.`,
+          moreHtml: `<p style="margin:26px 0 6px"><b>For your crew</b></p><p style="margin:0 0 16px">Send them this link. They see only their own side:<br><a href="${crew}" style="color:#0d1526;word-break:break-all">${crew}</a></p><p style="margin:0">Questions? Just reply to this email.</p>`,
+        });
+      } else {
+        ok = await sendEmail(a.email, company, e, owner, { why: `You got this email because you are the owner of ${company} in VoltTracking.` });
+      }
+      if (ok) await db.from('client_events').update({ emailed_at: new Date().toISOString() }).eq('id', e.id);
+      return json({ ok, mailed: ok }, ok ? 200 : 502);
     }
     if (body.action !== 'deliver' || typeof body.id !== 'string') return json({ error: 'Unknown action' }, 400);
 

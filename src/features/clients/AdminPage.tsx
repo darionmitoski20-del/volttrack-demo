@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Bell, Check, LogOut, Search, X } from 'lucide-react';
+import { Bell, Check, LogOut, Plus, Search, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { errorMessage } from '@/lib/supabase';
 import { Logo } from '@/components/layout/Logo';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { FormField, Input } from '@/components/ui/form';
+import { FormField, Input, Select } from '@/components/ui/form';
 import { ConfirmDialog, Modal } from '@/components/ui/Modal';
 import { FullPageSpinner } from '@/components/ui/Spinner';
 import { ToastProvider, useToast } from '@/components/ui/Toast';
@@ -24,8 +24,13 @@ const STATUS: Record<Status, { label: string; tone: 'info' | 'success' | 'warnin
 
 type Filter = 'all' | Status;
 
-function Panel({ data, load, signOut }: { data: Overview; load: () => Promise<void>; signOut: () => Promise<void> }) {
+function Panel({ data: all, load, signOut }: { data: Overview; load: () => Promise<void>; signOut: () => Promise<void> }) {
   const { showToast } = useToast();
+  // Real companies by default; the made-up ones can be shown for practice. The demo has only made-up ones.
+  const [samples, setSamples] = useState(false);
+  const data = useMemo(() => ({ ...all, clients: all.clients.filter((c) => all.demo || c.sample === samples) }), [all, samples]);
+  const [adding, setAdding] = useState(false);
+  const [approving, setApproving] = useState<TrialRequest | null>(null);
   const [filter, setFilter] = useState<Filter>('all');
   const [find, setFind] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
@@ -80,18 +85,20 @@ function Panel({ data, load, signOut }: { data: Overview; load: () => Promise<vo
       <main className="mx-auto max-w-6xl space-y-6 px-4 pb-16 pt-5 lg:px-6 lg:pt-6">
         {data.demo && <p className="rounded-xl bg-navy-100 px-4 py-3 text-sm text-navy-800">This is the demo. The companies are made up, real requests from the website are not shown, no emails go out, and everything starts over each morning.</p>}
 
+        {samples && <p className="rounded-xl bg-navy-100 px-4 py-3 text-sm text-navy-800">Examples for practice. These companies are made up and start over each morning.</p>}
+
         <Card className="grid grid-cols-2 gap-y-5 p-5 sm:grid-cols-4">
-          {([['On trial', count('trial')], ['Paying', count('paid')], ['Received this month', usd(data.month_income)], ['Monthly plans', usd(monthly)]] as const).map(([label, value]) => (
+          {([['On trial', count('trial')], ['Paying', count('paid')], ['Received this month', usd(samples ? 0 : data.month_income)], ['Monthly plans', usd(monthly)]] as const).map(([label, value]) => (
             <div key={label}><p className="text-sm text-ink-muted">{label}</p><p className="mt-0.5 text-2xl font-semibold tabular-nums text-ink">{value}</p></div>
           ))}
         </Card>
 
-        {data.requests.length > 0 && (
+        {!samples && data.requests.length > 0 && (
           <section aria-label="New requests">
             <h2 className="mb-2 text-base font-semibold text-ink">New requests</h2>
             <Card className="divide-y divide-navy-100">
               {data.requests.map((r) => <RequestRow key={r.id} r={r} busy={busy === r.id}
-                approve={() => act(r.id, 'admin_approve', { p_lead: r.id }, `${r.company || r.name} can start. Send them their link.`)}
+                approve={() => all.demo ? void act(r.id, 'admin_approve', { p_lead: r.id }, `${r.company || r.name} can start.`) : setApproving(r)}
                 dismiss={() => act(r.id, 'admin_dismiss', { p_lead: r.id }, 'Request removed')} />)}
             </Card>
           </section>
@@ -116,10 +123,13 @@ function Panel({ data, load, signOut }: { data: Overview; load: () => Promise<vo
 
         <section aria-label="Companies">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-base font-semibold text-ink">Companies</h2>
-            <div className="relative w-full sm:w-64">
+            <h2 className="text-base font-semibold text-ink">{samples ? 'Example companies' : 'Companies'}</h2>
+            <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+              {!all.demo && !samples && <Button variant="primary" onClick={() => setAdding(true)} icon={<Plus className="h-4 w-4" aria-hidden />}>Add a company</Button>}
+              <div className="relative min-w-[12rem] flex-1 sm:w-64 sm:flex-none">
               <Search className="pointer-events-none absolute left-3 top-3 h-5 w-5 text-ink-subtle" aria-hidden />
               <Input aria-label="Find a company" placeholder="Find a company" value={find} onChange={(e) => setFind(e.target.value)} className="pl-10" />
+              </div>
             </div>
           </div>
           <div className="-mx-4 mb-3 flex gap-2 overflow-x-auto px-4 pb-1" role="group" aria-label="Show">
@@ -162,9 +172,22 @@ function Panel({ data, load, signOut }: { data: Overview; load: () => Promise<vo
             </Card>
           )}
         </section>
+
+        {!all.demo && <button type="button" onClick={() => { setSamples((v) => !v); setFilter('all'); setFind(''); }} className="rounded-xl py-3 text-sm font-medium text-ink underline underline-offset-4">{samples ? 'Back to real companies' : 'Show example companies'}</button>}
       </main>
 
-      {opened && <ClientDetails c={opened} demo={data.demo} busy={busy} act={act} onSwitch={() => setAsking(opened)} onClose={() => setOpenId(null)} />}
+      {adding && <AddCompany onClose={() => setAdding(false)} busy={busy === 'add'} add={(v) => act('add', 'admin_add_client', v, 'Company added. The email with their link is on its way.')} />}
+      <ConfirmDialog
+        open={!!approving}
+        title={`Approve ${approving?.company || approving?.name}?`}
+        message={`This opens their company and emails the link to ${approving?.email}. Their 14 days start when they open it.`}
+        confirmLabel="Approve and send"
+        tone="success"
+        loading={!!approving && busy === approving.id}
+        onCancel={() => setApproving(null)}
+        onConfirm={async () => { const r = approving!; if (await act(r.id, 'admin_approve', { p_lead: r.id }, `The link is on its way to ${r.email}`)) setApproving(null); }}
+      />
+      {opened && <ClientDetails c={opened} demo={opened.sample} busy={busy} act={act} onSwitch={() => setAsking(opened)} onClose={() => setOpenId(null)} />}
 
       <ConfirmDialog
         open={!!asking}
@@ -183,6 +206,25 @@ function Panel({ data, load, signOut }: { data: Overview; load: () => Promise<vo
       />
       {news && <News events={data.events} demo={data.demo} onClose={() => { setNews(false); if (data.unread) void adminRpc('admin_mark_read').then(load).catch(() => undefined); }} />}
     </div>
+  );
+}
+
+function AddCompany({ onClose, busy, add }: { onClose: () => void; busy: boolean; add: (v: Record<string, unknown>) => Promise<boolean> }) {
+  const [v, setV] = useState({ p_company: '', p_name: '', p_email: '', p_phone: '', p_plan: 'starter' });
+  const set = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setV((o) => ({ ...o, [k]: e.target.value }));
+  return (
+    <Modal open onClose={onClose} title="Add a company">
+      <form className="space-y-4" onSubmit={async (e) => { e.preventDefault(); if (await add(v)) onClose(); }}>
+        <FormField label="Company" htmlFor="n-co" required><Input id="n-co" required value={v.p_company} onChange={set('p_company')} /></FormField>
+        <FormField label="Owner's name" htmlFor="n-na" required><Input id="n-na" required value={v.p_name} onChange={set('p_name')} /></FormField>
+        <FormField label="Email" htmlFor="n-em" required hint="Their private link goes here right away."><Input id="n-em" type="email" required value={v.p_email} onChange={set('p_email')} /></FormField>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField label="Phone" htmlFor="n-ph"><Input id="n-ph" type="tel" value={v.p_phone} onChange={set('p_phone')} /></FormField>
+          <FormField label="Plan" htmlFor="n-pl"><Select id="n-pl" value={v.p_plan} onChange={set('p_plan')}><option value="starter">Starter, $99</option><option value="pro">Pro, $199</option><option value="business">Business, $399</option></Select></FormField>
+        </div>
+        <div className="flex justify-end gap-2 pt-1"><Button type="button" variant="ghost" onClick={onClose}>Cancel</Button><Button type="submit" variant="primary" loading={busy}>Add and send link</Button></div>
+      </form>
+    </Modal>
   );
 }
 
@@ -219,6 +261,39 @@ function News({ events, demo, onClose }: { events: AdminEvent[]; demo: boolean; 
   );
 }
 
+/** Opened with ?setup=<one-time code>. */
+function ChoosePassword({ error, code, save }: { error: string | null; code: string; save: (code: string, password: string) => Promise<boolean> }) {
+  const [one, setOne] = useState('');
+  const [two, setTwo] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [wrong, setWrong] = useState<string | null>(null);
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (one.length < 10) { setWrong('Use at least 10 characters.'); return; }
+    if (one !== two) { setWrong('The two passwords are not the same.'); return; }
+    setWrong(null);
+    setBusy(true);
+    if (await save(code, one)) window.history.replaceState(null, '', window.location.pathname);
+    else setBusy(false);
+  };
+  return (
+    <div className="flex min-h-screen flex-col bg-navy-900 px-5 py-6">
+      <Logo />
+      <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-10">
+        <form onSubmit={submit} className="space-y-4 rounded-2xl bg-white p-7 shadow-pop">
+          <h1 className="text-2xl font-semibold text-ink">Choose your password</h1>
+          <p className="text-sm text-ink-muted">It protects your real clients. Your user name stays <b className="text-ink">admin</b>.</p>
+          <input type="text" name="username" autoComplete="username" value="admin" readOnly hidden />
+          <FormField label="New password" htmlFor="set-one" hint="At least 10 characters."><Input id="set-one" type="password" autoComplete="new-password" value={one} onChange={(e) => setOne(e.target.value)} /></FormField>
+          <FormField label="Once more" htmlFor="set-two"><Input id="set-two" type="password" autoComplete="new-password" value={two} onChange={(e) => setTwo(e.target.value)} /></FormField>
+          {(wrong ?? error) && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{wrong ?? error}</p>}
+          <Button type="submit" variant="primary" size="lg" fullWidth loading={busy}>Save and open</Button>
+        </form>
+      </main>
+    </div>
+  );
+}
+
 function Door({ error, signIn }: { error: string | null; signIn: (user: string, password: string) => Promise<void> }) {
   const [user, setUser] = useState('');
   const [password, setPassword] = useState('');
@@ -246,7 +321,8 @@ function Door({ error, signIn }: { error: string | null; signIn: (user: string, 
 }
 
 export default function AdminPage() {
-  const { session, data, refused, error, load, signIn, signOut } = useDesk();
+  const { session, data, refused, error, load, signIn, setPassword, signOut } = useDesk();
+  const [setup, setSetup] = useState(() => new URLSearchParams(window.location.search).get('setup'));
   useEffect(() => {
     const before = document.title;
     document.title = 'Admin | VoltTracking';
@@ -257,6 +333,7 @@ export default function AdminPage() {
   }, []);
 
   if (session === undefined) return <FullPageSpinner />;
+  if (setup) return <ChoosePassword error={error} code={setup} save={async (c, p) => { const ok = await setPassword(c, p); if (ok) setSetup(null); return ok; }} />;
   if (!session || refused) return <Door error={error} signIn={signIn} />;
   if (!data) {
     if (!error) return <FullPageSpinner />;

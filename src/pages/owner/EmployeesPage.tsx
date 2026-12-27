@@ -23,12 +23,16 @@ import { QueryBoundary, EmptyState } from '@/components/ui/states';
 import { CopyButton } from '@/components/ui/CopyButton';
 import { ConfirmDialog } from '@/components/ui/Modal';
 import { InviteEmployeeModal } from '@/components/forms/InviteEmployeeModal';
+import { CrewLinkModal } from '@/features/clients/CrewLinkModal';
+import { useAuth } from '@/features/auth/AuthProvider';
 import { SetRateModal } from '@/components/forms/SetRateModal';
 import { DeleteCrewDialog, type CrewToDelete } from '@/components/forms/DeleteCrewDialog';
 import { useEmployeeRates } from '@/hooks/useRates';
 
 export function EmployeesPage() {
   const employees = useEmployees();
+  const { access } = useAuth();
+  const client = !!access && !access.demo;  // a real client company: one link for the whole crew
   const invitations = useInvitations();
   const weeklyHours = useWeeklyHoursByEmployee();
   const setStatus = useSetMemberStatus();
@@ -64,7 +68,7 @@ export function EmployeesPage() {
         subtitle="Manage your crew and pending invitations."
         actions={
           <Button variant="primary" icon={<UserPlus className="h-4 w-4" />} onClick={() => setInviteOpen(true)}>
-            Invite employee
+            {client ? 'Add crew' : 'Invite employee'}
           </Button>
         }
       />
@@ -150,7 +154,7 @@ export function EmployeesPage() {
               }
               action={
                 <Button variant="primary" icon={<UserPlus className="h-4 w-4" />} onClick={() => setInviteOpen(true)}>
-                  Invite employee
+                  {client ? 'Add crew' : 'Invite employee'}
                 </Button>
               }
             />
@@ -251,7 +255,7 @@ export function EmployeesPage() {
         )}
       </QueryBoundary>
 
-      <InviteEmployeeModal open={inviteOpen} onClose={() => setInviteOpen(false)} />
+      {client ? inviteOpen && <CrewLinkModal onClose={() => setInviteOpen(false)} /> : <InviteEmployeeModal open={inviteOpen} onClose={() => setInviteOpen(false)} />}
       <SetRateModal
         member={rateMember}
         currentRate={rateMember ? rates.data?.get(rateMember.userId) ?? null : null}

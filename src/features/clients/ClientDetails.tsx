@@ -52,6 +52,7 @@ export function ClientDetails({ c, demo, busy, act, onSwitch, onClose }: { c: Cl
               <CopyButton value={base + token} />
             </div>
           ))}
+          {!demo && <Button size="sm" className="mt-3" loading={busy === 'pins'} onClick={() => void act('pins', 'admin_reset_pins', { p_account: c.id }, 'The owner chooses a new PIN next time')}>Owner forgot the PIN</Button>}
         </section>
 
         <section className="space-y-4">
