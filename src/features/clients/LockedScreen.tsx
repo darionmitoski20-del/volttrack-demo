@@ -6,7 +6,7 @@ import { downloadCsv, toCsv } from '@/lib/csv';
 import { Logo } from '@/components/layout/Logo';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/Modal';
-import { CONTACT_EMAIL, clientRpc, day, daysLeft, daysText, usd, type ClientAccess, type ClientExport } from './api';
+import { CONTACT_EMAIL, clientRpc, day, daysLeft, daysText, saveLink, usd, type ClientAccess, type ClientExport } from './api';
 
 const OWNER_TEXT = {
   trial: { title: 'Your free trial has ended', text: 'Thanks for trying VoltTracking. Contact us or pay to keep going. Your crew can work again right away.' },
@@ -16,7 +16,7 @@ const OWNER_TEXT = {
 
 /** Shown instead of the whole app while the company is turned off. */
 export function LockedScreen({ access }: { access: ClientAccess }) {
-  const { refresh, enterDemo } = useAuth();
+  const { refresh, signOut } = useAuth();
   const [busy, setBusy] = useState<'pay' | 'save' | 'check' | 'demo' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -92,7 +92,7 @@ export function LockedScreen({ access }: { access: ClientAccess }) {
         </div>
         {/* sample companies only: without this a visitor could never get back to the public demo */}
         {access.demo && (
-          <button type="button" disabled={!!busy} onClick={() => void run('demo', () => enterDemo('owner'))} className="mx-auto mt-5 rounded-xl px-4 py-3 text-base font-medium text-white underline underline-offset-4 hover:text-volt-400 disabled:opacity-60">
+          <button type="button" disabled={!!busy} onClick={() => void run('demo', async () => { saveLink(null); await signOut(); window.location.assign('/signin'); })} className="mx-auto mt-5 rounded-xl px-4 py-3 text-base font-medium text-white underline underline-offset-4 hover:text-volt-400 disabled:opacity-60">
             {busy === 'demo' ? 'Opening…' : 'Open the public demo'}
           </button>
         )}
