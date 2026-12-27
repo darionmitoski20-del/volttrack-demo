@@ -1,4 +1,4 @@
-// VoltTrack — billing edge function (Stripe)
+// VoltTracking — billing edge function (Stripe)
 //
 //   action "checkout" (owner)  : opens a Stripe Checkout page for a package, returns { url }
 //   action "sync"     (owner)  : after Checkout (session_id) or any time: reads the subscription from Stripe
@@ -30,9 +30,9 @@ const STRIPE_KEY = Deno.env.get('STRIPE_SECRET_KEY') ?? '';
 // The packages. Prices in US cents, per month. A year costs 10 months.
 // Keep in step with src/components/settings/BillingCard.tsx and PLANS in the website's main.js.
 const PLANS: Record<string, { name: string; price: number; reads: number; workers: string }> = {
-  starter: { name: 'VoltTrack Starter', price: 9900, reads: 6, workers: 'up to 10 workers' },
-  pro: { name: 'VoltTrack Pro', price: 19900, reads: 15, workers: 'up to 25 workers' },
-  business: { name: 'VoltTrack Business', price: 39900, reads: 40, workers: 'unlimited workers' },
+  starter: { name: 'VoltTracking Starter', price: 9900, reads: 6, workers: 'up to 10 workers' },
+  pro: { name: 'VoltTracking Pro', price: 19900, reads: 15, workers: 'up to 25 workers' },
+  business: { name: 'VoltTracking Business', price: 39900, reads: 40, workers: 'unlimited workers' },
 };
 
 // First payment offer for a new company: half of the first month. On a yearly plan (10 months) that is 5%.

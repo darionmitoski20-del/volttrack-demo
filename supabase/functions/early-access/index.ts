@@ -1,16 +1,16 @@
-// VoltTrack website: early access form.
+// VoltTracking website: early access form.
 // Saves the sign-up, emails it to the team, and sends the person a thank-you email
 // from contact@volttracking.app through Resend (resend.com).
 //
 // Secrets (Edge Functions > Secrets): RESEND_API_KEY (required).
-// Optional: LEAD_TO (default contact@volttracking.app), LEAD_FROM (default "VoltTrack <contact@volttracking.app>").
+// Optional: LEAD_TO (default contact@volttracking.app), LEAD_FROM (default "VoltTracking <contact@volttracking.app>").
 // Deploy with "Verify JWT" OFF: the website calls it without signing in.
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const ALLOWED = ['https://darionmitoski20-del.github.io', 'https://volttracking.app', 'https://www.volttracking.app', 'http://localhost:8811'];
 const TO = Deno.env.get('LEAD_TO') ?? 'contact@volttracking.app';
-const FROM = Deno.env.get('LEAD_FROM') ?? 'VoltTrack <contact@volttracking.app>';
+const FROM = Deno.env.get('LEAD_FROM') ?? 'VoltTracking <contact@volttracking.app>';
 const DEMO = 'https://app.volttracking.app/';
 
 function cors(origin: string | null) {
@@ -28,26 +28,26 @@ function thankYou(first: string) {
   const hi = first ? `Hi ${esc(first)},` : 'Hi,';
   const text = [
     first ? `Hi ${first},` : 'Hi,', '',
-    "Thanks for asking for a VoltTrack free trial. We got your request!", '',
+    "Thanks for asking for a VoltTracking free trial. We got your request!", '',
     "We'll email you as soon as your account is ready. Your 14 free days start then. After that, your first month is 50% off. There is no setup fee, and no credit card is needed to start.", '',
     `While you wait, try the live demo: ${DEMO}`, '',
     'Questions, or want a quick walkthrough for your crew? Just reply to this email.', '',
-    'The VoltTrack team', 'contact@volttracking.app',
+    'The VoltTracking team', 'contact@volttracking.app',
   ].join('\n');
   const html = `<!doctype html><html><body style="margin:0;background:#f4f4f2;padding:24px 12px;font-family:Arial,Helvetica,sans-serif;color:#1b1e21">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center">
 <table role="presentation" width="100%" style="max-width:560px;background:#ffffff;border-radius:14px;overflow:hidden" cellspacing="0" cellpadding="0">
-<tr><td style="background:#101113;padding:22px 28px;color:#ffffff;font-size:22px;font-weight:bold"><span style="color:#ffc928">&#9889;</span> VoltTrack</td></tr>
+<tr><td style="background:#101113;padding:22px 28px;color:#ffffff;font-size:22px;font-weight:bold"><span style="color:#ffc928">&#9889;</span> VoltTracking</td></tr>
 <tr><td style="padding:30px 28px 8px;font-size:16px;line-height:1.6">
 <p style="margin:0 0 16px">${hi}</p>
-<p style="margin:0 0 16px"><b>Thanks for asking for a VoltTrack free trial. We got your request!</b></p>
+<p style="margin:0 0 16px"><b>Thanks for asking for a VoltTracking free trial. We got your request!</b></p>
 <p style="margin:0 0 16px">We'll email you as soon as your account is ready. Your <b>14 free days</b> start then. After that, your <b>first month is 50% off</b>. There is no setup fee, and no credit card is needed to start.</p>
 <p style="margin:0 0 24px">While you wait, try the live demo:</p>
 <p style="margin:0 0 28px"><a href="${DEMO}" style="background:#ffc928;color:#111;text-decoration:none;font-weight:bold;padding:13px 22px;border-radius:8px;display:inline-block">Try the live demo</a></p>
 <p style="margin:0 0 16px">Questions, or want a quick walkthrough for your crew? Just reply to this email.</p>
-<p style="margin:0 0 28px">The VoltTrack team<br><a href="mailto:contact@volttracking.app" style="color:#8a6a00">contact@volttracking.app</a></p>
+<p style="margin:0 0 28px">The VoltTracking team<br><a href="mailto:contact@volttracking.app" style="color:#8a6a00">contact@volttracking.app</a></p>
 </td></tr>
-<tr><td style="padding:16px 28px;background:#f8f8f6;color:#777;font-size:12px">You got this email because you asked for a free trial on the VoltTrack website.</td></tr>
+<tr><td style="padding:16px 28px;background:#f8f8f6;color:#777;font-size:12px">You got this email because you asked for a free trial on the VoltTracking website.</td></tr>
 </table></td></tr></table></body></html>`;
   return { text, html };
 }
@@ -58,8 +58,8 @@ function thankYouWebsite(first: string) {
     first ? `Hi ${first},` : 'Hi,',
     'Thanks for asking about a website for your company. We got your request and will contact you soon.',
     'To get ready, you can reply to this email with your phone number, the towns you work in, your services and a few photos of your own jobs.',
-    `You can also try VoltTrack, our app for your crew, here: ${DEMO}`,
-    'The VoltTrack team\ncontact@volttracking.app',
+    `You can also try VoltTracking, our app for your crew, here: ${DEMO}`,
+    'The VoltTracking team\ncontact@volttracking.app',
   ];
   return {
     text: lines.join('\n\n'),
@@ -117,13 +117,13 @@ Deno.serve(async (req) => {
   try {
     await send(key, {
       from: FROM, to: [TO], reply_to: lead.email,
-      subject: `${site ? 'New website request' : 'New VoltTrack free trial'}: ${lead.name}${lead.company ? ` (${lead.company})` : ''}`,
+      subject: `${site ? 'New website request' : 'New VoltTracking free trial'}: ${lead.name}${lead.company ? ` (${lead.company})` : ''}`,
       text: rows.map(([k, v]) => `${k}: ${v || '-'}`).join('\n'),
       html: `<table cellpadding="8" style="font-family:Arial,sans-serif;font-size:15px;border-collapse:collapse">${rows.map(([k, v]) => `<tr><td style="color:#666;border-bottom:1px solid #eee">${k}</td><td style="border-bottom:1px solid #eee"><b>${esc(v || '-')}</b></td></tr>`).join('')}</table>`,
     });
     const first = lead.name.split(' ')[0] ?? '';
     const t = site ? thankYouWebsite(first) : thankYou(first);
-    await send(key, { from: FROM, to: [lead.email], reply_to: TO, subject: site ? 'We got your website request' : "Your VoltTrack free trial request", text: t.text, html: t.html });
+    await send(key, { from: FROM, to: [lead.email], reply_to: TO, subject: site ? 'We got your website request' : "Your VoltTracking free trial request", text: t.text, html: t.html });
     if (row?.id) await db.from('site_leads').update({ emailed: true }).eq('id', row.id);
     return json({ ok: true });
   } catch (e) {

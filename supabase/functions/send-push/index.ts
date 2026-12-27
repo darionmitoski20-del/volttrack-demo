@@ -1,4 +1,4 @@
-// VoltTrack — send-push edge function
+// VoltTracking — send-push edge function
 //
 // Deploy via the Supabase Dashboard: Edge Functions -> Create a new function
 // -> name it "send-push" -> paste this file's contents -> when creating it,

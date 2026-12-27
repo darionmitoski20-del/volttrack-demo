@@ -1,5 +1,5 @@
 // Electrician website demo (repo websitedmowolttrack): "Schedule a callback" form.
-// Emails the request to the VoltTrack inbox through Resend. Saved in site_leads (source "website-demo callback").
+// Emails the request to the VoltTracking inbox through Resend. Saved in site_leads (source "website-demo callback").
 // Secrets: RESEND_API_KEY. Optional: LEAD_TO, LEAD_FROM. Deploy with "Verify JWT" OFF.
 
 import { createClient } from 'npm:@supabase/supabase-js@2';

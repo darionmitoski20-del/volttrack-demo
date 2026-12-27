@@ -1,4 +1,4 @@
-// VoltTrack — plan-ai edge function
+// VoltTracking — plan-ai edge function
 //
 // Reads electrical drawing sets with AI.
 //   action "start"     (owner)  : sends the plan PDF to the AI in the background and
