@@ -99,7 +99,6 @@ async function removeFolder(admin: any, bucket: string, folder: string): Promise
   }
 }
 
-const DEMO_COMPANY = 'de300000-0000-4000-8000-000000000001';
 const LIVE = ['active', 'trialing', 'past_due', 'unpaid', 'incomplete', 'paused'];
 
 const iso = (s?: number | null) => (s ? new Date(s * 1000).toISOString() : null);
@@ -177,7 +176,8 @@ export async function handler(req: Request): Promise<Response> {
       .eq('company_id', company_id).eq('user_id', u.user.id).in('status', ['active', 'locked']).maybeSingle();  // 'locked': turned off, but can pay
     if (!member) return json({ error: 'Not a member of this company' }, 403);
     if (member.role !== 'owner') return json({ error: 'Only the owner can manage the plan' }, 403);
-    if (company_id === DEMO_COMPANY) return json({ error: 'This is the demo. It has no real plan or account.' }, 403);
+    const { data: isDemo } = await admin.rpc('is_demo_company', { p_company: company_id });
+    if (isDemo !== false) return json({ error: 'This is the demo. It has no real plan or account.' }, 403);
     if (!STRIPE_KEY && action !== 'delete_account') return json({ error: 'Card payments are not open yet. Write to contact@volttracking.app and we will help you right away.' }, 503);
     const { data: client } = await admin.rpc('client_checkout', { p_company: company_id });  // null = not a client company
 

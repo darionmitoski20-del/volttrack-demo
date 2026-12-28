@@ -5,6 +5,7 @@ import { compressImage } from '@/lib/imageCompression';
 import { errorMessage } from '@/lib/supabase';
 import { Markdown, plainText } from '@/features/askvolt/Markdown';
 import { askVoltPhotoUrl, useAiChats, useAiMessages, useAiUsageToday, useAskVolt, useDeleteAiChat } from '@/hooks/useAskVolt';
+import { DemoNote, useDemoAiLeft } from '@/hooks/useDemo';
 import type { AiChat } from '@/lib/database.types';
 
 interface SpeechRec {
@@ -22,6 +23,8 @@ export function AskVoltPage() {
   const isOwner = role === 'owner';
   const chats = useAiChats();
   const usage = useAiUsageToday();
+  const demoLeft = useDemoAiLeft();
+  const demoDone = demoLeft === 0;
   const ask = useAskVolt();
   const del = useDeleteAiChat();
   const [chatId, setChatId] = useState<string | null>(null);
@@ -50,7 +53,7 @@ export function AskVoltPage() {
 
   const send = async (fromVoice = voiceAsked) => {
     const t = text.trim();
-    if ((!t && !photo) || ask.isPending) return;
+    if ((!t && !photo) || ask.isPending || demoDone) return;
     setError(null);
     setPending({ text: t, photoUrl });
     setText('');
@@ -131,7 +134,8 @@ export function AskVoltPage() {
 
         <div className="border-t border-navy-100 bg-navy-50/50 px-3 pb-3 pt-2.5 sm:px-4" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
           <div className="mx-auto max-w-3xl">
-            {error && <p role="alert" className="mb-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+            {demoDone && !ask.isPending && <div className="mb-2"><DemoNote>You used your 2 demo questions.</DemoNote></div>}
+            {error && !demoDone && <p role="alert" className="mb-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
             {photoUrl && (
               <div className="relative mb-2 inline-block">
                 <img src={photoUrl} alt="" className="h-20 rounded-xl border border-navy-100 object-cover" />
@@ -145,17 +149,20 @@ export function AskVoltPage() {
               </label>
               <textarea
                 rows={1}
+                disabled={demoDone}
                 value={text}
                 onChange={(e) => { setText(e.target.value); if (!e.target.value) setVoiceAsked(false); }}
                 onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(); } }}
-                placeholder={listening ? 'Listening…' : 'Ask anything…'}
+                placeholder={demoDone ? 'No demo questions left' : listening ? 'Listening…' : 'Ask anything…'}
                 className="max-h-36 min-h-[40px] min-w-0 flex-1 resize-none border-0 bg-transparent px-1 py-2 text-[15px] focus:outline-none focus:ring-0"
               />
               <button type="button" onClick={mic} aria-label="Speak" className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl border ${listening ? 'border-red-200 bg-red-50 text-red-600' : 'border-navy-100 text-ink-muted hover:bg-navy-50'}`}><Mic className="h-5 w-5" /></button>
-              <button type="button" onClick={() => void send()} disabled={ask.isPending || (!text.trim() && !photo)} aria-label="Send" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-volt-500 text-navy-900 disabled:opacity-40"><ArrowUp className="h-5 w-5" strokeWidth={2.5} /></button>
+              <button type="button" onClick={() => void send()} disabled={demoDone || ask.isPending || (!text.trim() && !photo)} aria-label="Send" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-volt-500 text-navy-900 disabled:opacity-40"><ArrowUp className="h-5 w-5" strokeWidth={2.5} /></button>
             </div>
             <p className="mt-1.5 text-center text-[11px] text-ink-subtle">
-              {isOwner
+              {demoLeft !== null
+                ? `Demo: ${demoLeft} of 2 questions left. Answers can be wrong, check before you act.`
+                : isOwner
                 ? 'Ask Volt only reads your data. Answers can be wrong — check before you act.'
                 : `${q < Q_LIMIT ? `${Q_LIMIT - q} of ${Q_LIMIT} questions left today` : `${Q_LIMIT} used today · simpler answers until tomorrow`} · ${photosLeft} of ${P_LIMIT} photos · your chats are private`}
             </p>

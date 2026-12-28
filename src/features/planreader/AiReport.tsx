@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { Select, Textarea } from '@/components/ui/form';
 import { useToast } from '@/components/ui/Toast';
 import { InstallTable, standardKey } from './InstallTable';
+import { DemoNote, useDemoAiLeft, useIsDemo } from '@/hooks/useDemo';
 import { AI_MODELS, askAi, openPdf, pollAiReport, pollAsk, startAiReport, type AiCount, type AiReport, type AiTrade } from './ai';
 
 interface ReportRow { status: string; error: string | null; result: AiReport; updated_at: string }
@@ -44,6 +45,7 @@ export function AiReportPanel({ jobSiteId, versionId, versionN, isOwner }: { job
   const [prog, setProg] = useState('');
   const [model, setModel] = useState('');
   const status = row.data?.status;
+  const demo = useIsDemo();
   const rereading = pending.data?.status === 'running';
 
   // While the AI works in the background, ask the server every 8 s whether it is done.
@@ -65,6 +67,7 @@ export function AiReportPanel({ jobSiteId, versionId, versionN, isOwner }: { job
   }, [status, rereading, companyId, versionId, qc]);
 
   const start = async () => {
+    if (demo) { showToast('Off in the demo', 'Reading a plan with AI works in the free trial.'); return; }
     setStarting(true);
     try {
       await startAiReport({ companyId, versionId, model });
@@ -95,7 +98,7 @@ export function AiReportPanel({ jobSiteId, versionId, versionN, isOwner }: { job
     }
   };
 
-  const modelPicker = isOwner && (
+  const modelPicker = isOwner && !demo && (
     <Select aria-label="AI model" value={model} onChange={(e) => setModel(e.target.value)} className="h-9 max-w-[16rem] text-sm">
       {AI_MODELS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
     </Select>
@@ -601,6 +604,8 @@ function Questions({ jobSiteId, versionId }: { jobSiteId: string; versionId: str
   const qc = useQueryClient();
   const [q, setQ] = useState('');
   const [sending, setSending] = useState(false);
+  const demoLeft = useDemoAiLeft();
+  const demoDone = demoLeft === 0;
   const list = useQuery({
     queryKey: ['plan-ai-questions', versionId],
     queryFn: async (): Promise<QuestionRow[]> => {
@@ -634,7 +639,7 @@ function Questions({ jobSiteId, versionId }: { jobSiteId: string; versionId: str
 
   const send = async () => {
     const text = q.trim();
-    if (!text) return;
+    if (!text || demoDone) return;
     setSending(true);
     try {
       await askAi(companyId, versionId, text);
@@ -644,12 +649,13 @@ function Questions({ jobSiteId, versionId }: { jobSiteId: string; versionId: str
       showToast('Could not ask', errorMessage(e, 'Try again.'));
     } finally {
       setSending(false);
+      void qc.invalidateQueries({ queryKey: ['demo-ai-left'] });
     }
   };
 
   return (
     <Block title="Ask about the plan">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+      {demoDone ? <DemoNote>You used your 2 demo questions.</DemoNote> : <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
         <Textarea
           rows={2}
           value={q}
@@ -663,7 +669,8 @@ function Questions({ jobSiteId, versionId }: { jobSiteId: string; versionId: str
           }}
         />
         <Button variant="primary" icon={<Send className="h-4 w-4" />} loading={sending} onClick={send}>Ask</Button>
-      </div>
+      </div>}
+      {!!demoLeft && <p className="text-xs text-ink-subtle">Demo: {demoLeft} of 2 questions left.</p>}
       <div className="space-y-3">
         {(list.data ?? []).map((x) => (
           <div key={x.id} className="rounded-xl border border-navy-100 p-3 text-sm">

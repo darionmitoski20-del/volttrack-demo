@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, FileUp, FileText, AlertTriangle } from 'lucide-react';
 import { useCompanyContext } from '@/hooks/useCompanyContext';
 import { useJobSite } from '@/hooks/useJobSites';
+import { DemoNote, useIsDemo } from '@/hooks/useDemo';
 import {
   useCurrentPlan, usePlanDay, usePlanVersions, usePlanWork, useSheetImages, useTeachSymbol, useUnknownSymbols, planPdfUrl,
   type PlanData, type WorkState,
@@ -130,6 +131,7 @@ function UploadBox({ jobSiteId, label }: { jobSiteId: string; label: string }) {
   const [file, setFile] = useState<File | null>(null);
   const [prog, setProg] = useState<{ m: string; p: number } | null>(null);
   const [err, setErr] = useState('');
+  const demo = useIsDemo();
 
   const start = async () => {
     if (!file) return setErr('Choose a PDF first.');
@@ -171,6 +173,8 @@ function UploadBox({ jobSiteId, label }: { jobSiteId: string; label: string }) {
       setProg(null);
     }
   };
+
+  if (demo) return <DemoNote>Uploading a plan is off in the demo. Open the plan of Westfield Elementary to see one that AI has already read.</DemoNote>;
 
   return (
     <div className="space-y-3">

@@ -67,6 +67,7 @@ export function SignIn() {
         >
           <HardHat className="mr-2 h-5 w-5" aria-hidden /> Employee
         </Button>
+        <p className="pt-1 text-center text-sm text-ink-muted">This is a demo with made-up data. Change or delete anything, only you see it.</p>
       </div>
     </AuthLayout>
   );

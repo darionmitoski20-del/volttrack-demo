@@ -331,6 +331,8 @@ async function claudeBatchGet(id: string): Promise<string | null> {
   throw new Error('Claude: empty result');
 }
 
+const toHex = (b: ArrayBuffer) => [...new Uint8Array(b)].slice(0, 12).map((x) => x.toString(16).padStart(2, '0')).join('');
+
 function toBase64(buf: ArrayBuffer): string {
   const bytes = new Uint8Array(buf);
   let s = '';
@@ -753,10 +755,16 @@ async function handle(req: Request): Promise<Response> {
       const { error } = await admin.rpc('ai_record', { p_company: company_id, p_id: id, p_kind: kindOf(action), p_model: model, p_in: usage?.input_tokens ?? 0, p_out: usage?.output_tokens ?? 0, p_usd: aiCost(model, usage) * share });
       if (error) console.error('ai_record', error.message);
     };
-    // DEMO: the link is public and the AI key is ours, so ALL visitors together share one small daily allowance.
+    // DEMO: the link is public and the AI key is ours. No plan readings, 2 questions and 2 photo readings per visitor,
+    // and all visitors together share one small daily allowance (demo_ai_use, migration 0075).
+    if (!client && ['start', 'images'].includes(action)) return json({ error: 'Reading a plan with AI is off in the demo. It works in the free trial.' }, 403);
     if (!client && !['poll', 'poll_ask', 'usage_report'].includes(action)) {
-      const { data: ok, error: capErr } = await admin.rpc('demo_ai_take', { p_kind: action === 'start' ? 'plan' : 'other' });
-      if (capErr || ok !== true) return json({ error: 'The demo has used its AI for today. Please try again tomorrow.' }, 429);
+      const chat = ['assistant', 'ask', 'garage_ask'].includes(action);
+      const ip = (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim();
+      const net = ip ? toHex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${SB_SERVICE.slice(-24)}${ip}`))) : '';  // the address itself is not kept
+      const { data: ok, error: capErr } = await admin.rpc('demo_ai_use', { p_user: u.user.id, p_net: net, p_kind: chat ? 'chat' : 'scan' });
+      if (ok === 'visitor') return json({ error: `The demo has 2 ${chat ? 'AI questions' : 'photo readings'} per visitor and you used them. The free trial has more.` }, 429);
+      if (capErr || ok !== 'ok') return json({ error: 'The demo has used its AI for today. Please try again tomorrow.' }, 429);
     }
 
     // ---------------------------------------------------------------- start a plan report

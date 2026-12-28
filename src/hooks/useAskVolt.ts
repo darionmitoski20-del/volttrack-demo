@@ -69,6 +69,7 @@ export function useAskVolt() {
       void qc.invalidateQueries({ queryKey: ['ai-chats'] });
       void qc.invalidateQueries({ queryKey: ['ai-messages'] });
       void qc.invalidateQueries({ queryKey: ['ai-usage'] });
+      void qc.invalidateQueries({ queryKey: ['demo-ai-left'] });
     },
   });
 }
