@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { Select, Textarea } from '@/components/ui/form';
 import { useToast } from '@/components/ui/Toast';
 import { InstallTable, standardKey } from './InstallTable';
+import { tileOf, type TileKey } from './tiles';
 import { DemoNote, useDemoAiLeft, useIsDemo } from '@/hooks/useDemo';
 import { AI_MODELS, askAi, openPdf, pollAiReport, pollAsk, startAiReport, type AiCount, type AiReport, type AiTrade } from './ai';
 
@@ -186,7 +187,7 @@ export function AiReportPanel({ jobSiteId, versionId, versionN, isOwner }: { job
 
 // -- report ---------------------------------------------------------------------------
 
-const TILES: { key: string; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+const TILES: { key: TileKey; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { key: 'Lighting', label: 'Lights', icon: Lightbulb },
   { key: 'Switches & controls', label: 'Switches & controls', icon: ToggleLeft },
   { key: 'Receptacles', label: 'Receptacles', icon: Plug },
@@ -336,12 +337,12 @@ function ElectricalView({ d, r, isOwner }: { d: ReturnType<typeof shape>; r: AiR
   const { showToast } = useToast();
   const [copied, setCopied] = useState(false);
   const [floorIdx, setFloorIdx] = useState(0);
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<TileKey | null>(null);
   const floor = d.floors[Math.min(floorIdx, Math.max(0, d.floors.length - 1))];
   const byCat = useMemo(() => {
-    const m = new Map<string, AiCount[]>();
+    const m = new Map<TileKey, AiCount[]>();
     for (const t of floor?.totals ?? []) {
-      const k = TILES.some((x) => x.key === t.category) ? (t.category as string) : 'Equipment & connections';
+      const k = tileOf(t);
       m.set(k, [...(m.get(k) ?? []), t]);
     }
     return m;

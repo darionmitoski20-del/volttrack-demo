@@ -13,4 +13,10 @@ export function getPosition(timeoutMs = 8000): Promise<Pos | null> {
 }
 
 export const mapLink = (lat: number, lng: number) => `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=17/${lat}/${lng}`;
-export const fmtDist = (m: number | null | undefined) => (m == null ? '' : m < 1000 ? `${m} m` : `${(m / 1000).toFixed(1)} km`);
+
+/** A distance stored in metres, shown the US way: "160 ft", "0.9 mi". */
+export function fmtDist(m: number | null | undefined) {
+  if (m == null) return '';
+  const ft = Math.round((m * 3.28084) / 10) * 10;
+  return ft < 1000 ? `${ft} ft` : `${(m / 1609.344).toFixed(1)} mi`;
+}
