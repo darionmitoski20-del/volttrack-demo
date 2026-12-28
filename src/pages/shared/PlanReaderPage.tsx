@@ -174,7 +174,7 @@ function UploadBox({ jobSiteId, label }: { jobSiteId: string; label: string }) {
     }
   };
 
-  if (demo) return <DemoNote>Uploading a plan is off in the demo. Open the plan of Westfield Elementary to see one that AI has already read.</DemoNote>;
+  if (demo) return <DemoNote>Uploading a plan is off in the demo.{label === 'Upload revision' ? '' : ' The job site Westfield Elementary has one that AI has already read.'}</DemoNote>;
 
   return (
     <div className="space-y-3">
