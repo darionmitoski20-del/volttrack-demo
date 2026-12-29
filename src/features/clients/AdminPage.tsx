@@ -11,7 +11,7 @@ import { ConfirmDialog, Modal } from '@/components/ui/Modal';
 import { FullPageSpinner } from '@/components/ui/Spinner';
 import { ToastProvider, useToast } from '@/components/ui/Toast';
 import { ClientDetails } from './ClientDetails';
-import { DemoEmails } from './DemoEmails';
+import { DemoCalls, DemoEmails } from './DemoEmails';
 import { Switch } from './Switch';
 import { adminRpc, ago, cents, costly, setup, standing, stuck, useDesk, type AdminEvent, type Client, type DemoEmail, type Overview, type Status, type TrialRequest } from './admin';
 import { daysLeft, usd } from './api';
@@ -96,6 +96,8 @@ function Panel({ data: all, emails, load, signOut }: { data: Overview; emails: D
             <div key={label}><p className="text-sm text-ink-muted">{label}</p><p className="mt-0.5 text-2xl font-semibold tabular-nums text-ink">{value}</p></div>
           ))}
         </Card>
+
+        {!all.demo && !samples && <DemoCalls list={emails} act={act} busy={busy} />}
 
         {!samples && data.requests.length > 0 && (
           <section aria-label="New requests">

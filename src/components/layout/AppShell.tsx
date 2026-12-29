@@ -7,6 +7,7 @@ import { ChatWatcher } from './ChatWatcher';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { loadAccess } from '@/features/clients/api';
 import { AccessBanner } from '@/features/clients/LockedScreen';
+import { DemoBar } from '@/components/DemoBar';
 import { SetupBar } from '@/components/SetupBar';
 import { ToastProvider } from '@/components/ui/Toast';
 
@@ -47,6 +48,7 @@ export function AppShell() {
         <Sidebar />
         <div className="flex min-w-0 flex-1 flex-col">
           <TopHeader />
+          <DemoBar />
           {access && <AccessBanner access={access} />}
           <SetupBar />
           <main className="flex-1 px-4 pb-10 pt-5 lg:px-6 lg:py-6">

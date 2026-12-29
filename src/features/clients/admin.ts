@@ -21,7 +21,7 @@ export interface Client {
 export interface TrialRequest { id: string; created_at: string; name: string; email: string; company: string | null; phone: string | null; crew: string | null; plan: string | null }
 export interface AdminEvent { id: string; account_id: string | null; audience: 'admin' | 'client'; kind: string; title: string; message: string; read_at: string | null; created_at: string }
 /** Somebody who gave an email to open the demo. stage: paid = has paid, trial = has a company or asked for a trial, demo = only looked. role none = left the email and went no further. */
-export interface DemoEmail { id: string; email: string; role: 'owner' | 'employee' | 'none'; visits: number; first_at: string; last_at: string; opted_out: boolean; stage: 'demo' | 'trial' | 'paid' }
+export interface DemoEmail { id: string; email: string; role: 'owner' | 'employee' | 'none'; visits: number; first_at: string; last_at: string; opted_out: boolean; phone: string | null; phone_at: string | null; called: boolean; stage: 'demo' | 'trial' | 'paid' }
 export interface Overview { demo: boolean; clients: Client[]; requests: TrialRequest[]; events: AdminEvent[]; unread: number; month_income: number }
 
 export async function adminRpc<T = unknown>(name: string, args?: Record<string, unknown>): Promise<T> {
@@ -119,11 +119,14 @@ export const canWrite = (e: DemoEmail) => e.stage !== 'paid' && !e.opted_out;
 /** How far this person is, in words. */
 export const stageText = (e: DemoEmail) => e.stage === 'paid' ? 'Paid' : e.stage === 'trial' ? 'Trial' : e.role === 'none' ? 'Only left an email' : 'Only saw the demo';
 
+/** Left a number in the demo and nobody has called yet. The newest first. */
+export const waiting = (list: DemoEmail[]) => list.filter((e) => e.phone && !e.called).sort((a, b) => b.phone_at!.localeCompare(a.phone_at!));
+
 /** For Excel, Google Sheets or an email program. */
 export function emailsCsv(list: DemoEmail[]): string {
   const cell = (v: string | number) => { const t = String(v); const safe = /^[=+\-@]/.test(t) ? `'${t}` : t; return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe; };
-  return [['Email', 'Stage', 'Opened as', 'Visits', 'First visit', 'Last visit', 'Unsubscribed'],
-    ...list.map((e) => [e.email, stageText(e), e.role === 'none' ? 'did not open it' : e.role, e.visits, e.first_at.slice(0, 10), e.last_at.slice(0, 10), e.opted_out ? 'yes' : 'no'])]
+  return [['Email', 'Phone', 'Stage', 'Opened as', 'Visits', 'First visit', 'Last visit', 'Unsubscribed'],
+    ...list.map((e) => [e.email, e.phone ?? '', stageText(e), e.role === 'none' ? 'did not open it' : e.role, e.visits, e.first_at.slice(0, 10), e.last_at.slice(0, 10), e.opted_out ? 'yes' : 'no'])]
     .map((row) => row.map(cell).join(',')).join('\r\n');
 }
 

@@ -104,7 +104,7 @@ export function AskVoltPage() {
   );
 
   return (
-    <div className="-mb-6 flex h-[calc(100dvh-11rem-env(safe-area-inset-bottom))] overflow-hidden rounded-2xl border border-navy-100 bg-white lg:mb-0 lg:h-[calc(100dvh-7.5rem)]">
+    <div className="-mb-6 flex h-[calc(100dvh-11rem-var(--bar,0px)-env(safe-area-inset-bottom))] overflow-hidden rounded-2xl border border-navy-100 bg-white lg:mb-0 lg:h-[calc(100dvh-7.5rem-var(--bar,0px))]">
       <aside className="hidden w-64 shrink-0 flex-col border-r border-navy-100 bg-white lg:flex">{list}</aside>
 
       {showList && (

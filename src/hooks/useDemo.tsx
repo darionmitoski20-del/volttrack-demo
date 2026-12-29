@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/features/auth/AuthProvider';
 
-const TRIAL_URL = 'https://volttracking.app/#early-access';
+export const TRIAL_URL = 'https://volttracking.app/#early-access';
 
 /** The public demo (and the made-up sample companies): visitors have no login of their own. */
 export function useIsDemo() {
