@@ -23,13 +23,32 @@ interface AuthState {
 interface AuthContextValue extends AuthState {
   refresh: () => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
-  /** With an email when he comes from the sign-in page: it is saved first, then the demo opens. */
+  /** First step of the demo: saves the email. Throws BadEmail when the address cannot be right. */
+  startDemo: (email: string) => Promise<void>;
+  /** Second step: opens the demo. With the email when he comes from the sign-in page. */
   enterDemo: (role: Role, email?: string) => Promise<void>;
   signOut: () => Promise<void>;
 }
 
 /** Remembers which demo role this browser last picked, to rejoin silently. */
 export const DEMO_ROLE_KEY = 'volttrack-demo-role';
+
+/** The nameless session a demo visitor works with. */
+async function demoSession(): Promise<Session> {
+  const { data } = await supabase.auth.getSession();
+  if (data.session?.user.is_anonymous) return data.session;
+  if (data.session) await supabase.auth.signOut();
+  const res = await supabase.auth.signInAnonymously();
+  if (res.error) throw res.error;
+  return res.data.session!;
+}
+
+async function sendEmail(email: string, role: Role | null) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { error } = await (supabase.rpc as any)('demo_email', { p_email: email, p_role: role ?? 'none' });
+  // Only a wrong address stops him. If saving fails for another reason, he still sees the demo.
+  if (error?.code === '22023') throw new BadEmail(error.message);
+}
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
@@ -111,27 +130,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await applySession(data.session);
   }, [applySession]);
 
-  // One-tap entry: anonymous session + join the demo company with the chosen role.
+  const startDemo = useCallback(async (email: string) => {
+    await demoSession();
+    await sendEmail(email, null);
+  }, []);
+
+  // Joins the demo company with the chosen role.
   const enterDemo = useCallback(async (role: Role, email?: string) => {
-    let { data } = await supabase.auth.getSession();
-    if (!data.session || !data.session.user.is_anonymous) {
-      if (data.session) await supabase.auth.signOut();
-      const res = await supabase.auth.signInAnonymously();
-      if (res.error) throw res.error;
-      data = { session: res.data.session! };
-    }
-    if (email) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const res = await (supabase.rpc as any)('demo_email', { p_email: email, p_role: role });
-      // Only a wrong address stops him here. If saving fails for another reason, he still sees the demo.
-      if (res.error?.code === '22023') throw new BadEmail(res.error.message);
-    }
+    const session = await demoSession();
+    if (email) await sendEmail(email, role);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { error } = await (supabase.rpc as any)('demo_join', { p_role: role });
     if (error) throw error;
     saveLink(null);
     try { localStorage.setItem(DEMO_ROLE_KEY, role); } catch { /* storage off: fine */ }
-    await applySession(data.session);
+    await applySession(session);
   }, [applySession]);
 
   const signOut = useCallback(async () => {
@@ -140,8 +153,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ ...state, refresh, signIn, enterDemo, signOut }),
-    [state, refresh, signIn, enterDemo, signOut],
+    () => ({ ...state, refresh, signIn, startDemo, enterDemo, signOut }),
+    [state, refresh, signIn, startDemo, enterDemo, signOut],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

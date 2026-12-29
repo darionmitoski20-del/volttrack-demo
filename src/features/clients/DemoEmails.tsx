@@ -6,11 +6,12 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { ConfirmDialog, Modal } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
-import { ago, canWrite, emailsCsv, type DemoEmail } from './admin';
+import { ago, canWrite, emailsCsv, stageText, type DemoEmail } from './admin';
 import { day } from './api';
 
 const FIRST = 5;
-const STAGE = { demo: { label: 'Only saw the demo', tone: 'neutral' }, trial: { label: 'Trial', tone: 'info' }, paid: { label: 'Paid', tone: 'success' } } as const;
+const TONE = { demo: 'neutral', trial: 'info', paid: 'success' } as const;
+const side = (e: DemoEmail) => (e.role === 'none' ? 'Did not open it' : `Opened as ${e.role}`);
 const times = (n: number) => (n === 1 ? '1 visit' : `${n} visits`);
 
 /** Everybody who opened the public demo. The administrator writes to the ones who have not bought. */
@@ -43,7 +44,7 @@ export function DemoEmails({ list, act, busy }: { list: DemoEmail[]; busy: strin
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold text-ink">Demo emails</h2>
-          <p className="text-sm text-ink-muted">People who gave an email to open the live demo.</p>
+          <p className="text-sm text-ink-muted">Everybody who gave an email for the live demo.</p>
         </div>
         {list.length > 0 && (
           <div className="flex w-full gap-2 sm:w-auto">
@@ -53,7 +54,7 @@ export function DemoEmails({ list, act, busy }: { list: DemoEmail[]; busy: strin
         )}
       </div>
       {list.length === 0 ? (
-        <Card className="px-5 py-10 text-center text-sm text-ink-muted">Nobody yet. The next person who opens the demo shows up here.</Card>
+        <Card className="px-5 py-10 text-center text-sm text-ink-muted">Nobody yet. The next person who enters an email for the demo shows up here.</Card>
       ) : (
         <>
           <div className="mb-3 flex gap-2" role="group" aria-label="Show emails">
@@ -72,11 +73,11 @@ export function DemoEmails({ list, act, busy }: { list: DemoEmail[]; busy: strin
                   <button type="button" onClick={() => setOpenId(e.id)} className="flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-3 text-left hover:bg-navy-50">
                     <span className="min-w-0">
                       <span className="block break-all font-medium text-ink">{e.email}</span>
-                      <span className="block text-sm text-ink-muted">Opened as {e.role}, {times(e.visits)}, {ago(e.last_at).toLowerCase()}</span>
+                      <span className="block text-sm text-ink-muted">{side(e)}, {times(e.visits)}, {ago(e.last_at).toLowerCase()}</span>
                     </span>
                     <span className="flex gap-2">
                       {e.opted_out && <Badge tone="warning">Unsubscribed</Badge>}
-                      <Badge tone={STAGE[e.stage].tone}>{STAGE[e.stage].label}</Badge>
+                      <Badge tone={TONE[e.stage]}>{stageText(e)}</Badge>
                     </span>
                   </button>
                 </li>
@@ -90,7 +91,7 @@ export function DemoEmails({ list, act, busy }: { list: DemoEmail[]; busy: strin
       {opened && !removing && (
         <Modal open onClose={() => setOpenId(null)} title={opened.email}>
           <dl className="divide-y divide-navy-100 text-sm">
-            {([['Stage', STAGE[opened.stage].label], ['Opened as', opened.role === 'owner' ? 'Owner' : 'Employee'], ['Visits', String(opened.visits)], ['First visit', day(opened.first_at)], ['Last visit', ago(opened.last_at)]] as const).map(([k, v]) => (
+            {([['Stage', stageText(opened)], ['Opened as', opened.role === 'owner' ? 'Owner' : opened.role === 'employee' ? 'Employee' : 'Did not open it'], ['Visits', String(opened.visits)], ['First visit', day(opened.first_at)], ['Last visit', ago(opened.last_at)]] as const).map(([k, v]) => (
               <div key={k} className="flex justify-between gap-4 py-2.5"><dt className="text-ink-muted">{k}</dt><dd className="text-right text-ink">{v}</dd></div>
             ))}
           </dl>

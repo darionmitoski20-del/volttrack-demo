@@ -20,8 +20,8 @@ export interface Client {
 }
 export interface TrialRequest { id: string; created_at: string; name: string; email: string; company: string | null; phone: string | null; crew: string | null; plan: string | null }
 export interface AdminEvent { id: string; account_id: string | null; audience: 'admin' | 'client'; kind: string; title: string; message: string; read_at: string | null; created_at: string }
-/** Somebody who gave an email to open the demo. stage: paid = has paid, trial = has a company or asked for a trial, demo = only looked. */
-export interface DemoEmail { id: string; email: string; role: 'owner' | 'employee'; visits: number; first_at: string; last_at: string; opted_out: boolean; stage: 'demo' | 'trial' | 'paid' }
+/** Somebody who gave an email to open the demo. stage: paid = has paid, trial = has a company or asked for a trial, demo = only looked. role none = left the email and went no further. */
+export interface DemoEmail { id: string; email: string; role: 'owner' | 'employee' | 'none'; visits: number; first_at: string; last_at: string; opted_out: boolean; stage: 'demo' | 'trial' | 'paid' }
 export interface Overview { demo: boolean; clients: Client[]; requests: TrialRequest[]; events: AdminEvent[]; unread: number; month_income: number }
 
 export async function adminRpc<T = unknown>(name: string, args?: Record<string, unknown>): Promise<T> {
@@ -116,12 +116,14 @@ export function useDesk() {
 /** Who may get a sales email: has not paid and did not ask to be left out. */
 export const canWrite = (e: DemoEmail) => e.stage !== 'paid' && !e.opted_out;
 
+/** How far this person is, in words. */
+export const stageText = (e: DemoEmail) => e.stage === 'paid' ? 'Paid' : e.stage === 'trial' ? 'Trial' : e.role === 'none' ? 'Only left an email' : 'Only saw the demo';
+
 /** For Excel, Google Sheets or an email program. */
 export function emailsCsv(list: DemoEmail[]): string {
   const cell = (v: string | number) => { const t = String(v); const safe = /^[=+\-@]/.test(t) ? `'${t}` : t; return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe; };
-  const stage = { demo: 'Only saw the demo', trial: 'Trial', paid: 'Paid' };
   return [['Email', 'Stage', 'Opened as', 'Visits', 'First visit', 'Last visit', 'Unsubscribed'],
-    ...list.map((e) => [e.email, stage[e.stage], e.role, e.visits, e.first_at.slice(0, 10), e.last_at.slice(0, 10), e.opted_out ? 'yes' : 'no'])]
+    ...list.map((e) => [e.email, stageText(e), e.role === 'none' ? 'did not open it' : e.role, e.visits, e.first_at.slice(0, 10), e.last_at.slice(0, 10), e.opted_out ? 'yes' : 'no'])]
     .map((row) => row.map(cell).join(',')).join('\r\n');
 }
 

@@ -16,6 +16,7 @@ describe('demo emails', () => {
     const csv = emailsCsv([row, { ...row, email: '=cmd()@x.com', opted_out: true }]).split('\r\n');
     expect(csv[0]).toBe('Email,Stage,Opened as,Visits,First visit,Last visit,Unsubscribed');
     expect(csv[1]).toBe('mike@johnsonelectric.com,Only saw the demo,owner,2,2026-12-28,2026-12-30,no');
+    expect(emailsCsv([{ ...row, role: 'none' }])).toContain('Only left an email,did not open it');
     expect(csv[2]!.startsWith("'=cmd()@x.com")).toBe(true);
   });
 });
