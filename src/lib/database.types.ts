@@ -518,6 +518,7 @@ export interface ScheduleSite {
   start_time: string;
   note: string | null;
   sent_at: string | null;
+  changed_at: string | null;
   created_at: string;
 }
 
@@ -528,6 +529,7 @@ export interface ScheduleCrew {
   day: string;
   user_id: string;
   seen_at: string | null;
+  notified_at: string | null;
   created_at: string;
 }
 

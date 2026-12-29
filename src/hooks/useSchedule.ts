@@ -32,12 +32,26 @@ export function useSchedule(from: string, to: string) {
   });
 }
 
+/** How a person was told: phone alert, only in the app, made-up demo crew, or nothing to tell. */
+export type Told = 'phone' | 'app' | 'demo' | 'none';
+
+/** When this person was last told about the day; null = not yet. */
+export const toldAt = (row: SiteDay, c: ScheduleCrew) => c.notified_at ?? row.sent_at;
+/** Does he have the current time and note? */
+export const upToDate = (row: SiteDay, c: ScheduleCrew) => { const t = toldAt(row, c); return !!t && !(row.changed_at && new Date(row.changed_at) > new Date(t)); };
+
+async function rpc<R = null>(name: string, args: object): Promise<R> {
+  const { data, error } = await (supabase.rpc as unknown as (f: string, a: object) => Promise<{ data: R; error: { message: string } | null }>)(name, args);
+  if (error) throw new Error(error.message);
+  return data;
+}
+
 const inv = (qc: ReturnType<typeof useQueryClient>) => void qc.invalidateQueries({ queryKey: ['schedule'] });
 
 export function useScheduleActions() {
   const { companyId } = useCompanyContext();
   const qc = useQueryClient();
-  const useAct = <A,>(fn: (a: A) => Promise<unknown>) => useMutation({ mutationFn: fn, onSuccess: () => inv(qc) });
+  const useAct = <A, R>(fn: (a: A) => Promise<R>) => useMutation({ mutationFn: fn, onSuccess: () => inv(qc) });
 
   /** Put a job site on a day (or change its time / note). Returns the row id. */
   const saveSite = useAct(async ({ day, jobSiteId, start, note }: { day: string; jobSiteId: string; start?: string; note?: string | null }) => {
@@ -48,19 +62,10 @@ export function useScheduleActions() {
     if (error) throw error;
     return (data as { id: string }).id;
   });
-  const removeSite = useAct(async (id: string) => {
-    const { error } = await supabase.from('schedule_sites').delete().eq('id', id);
-    if (error) throw error;
-  });
-  /** Send a person to a job site that day (or nowhere when scheduleId is null). */
-  const assign = useAct(async ({ day, userId, scheduleId }: { day: string; userId: string; scheduleId: string | null }) => {
-    const { error: e1 } = await supabase.from('schedule_crew').delete().eq('company_id', companyId).eq('day', day).eq('user_id', userId);
-    if (e1) throw e1;
-    if (scheduleId) {
-      const { error } = await supabase.from('schedule_crew').insert({ schedule_id: scheduleId, company_id: companyId, day, user_id: userId } as never);
-      if (error) throw error;
-    }
-  });
+  const removeSite = useAct((id: string) => rpc('schedule_remove_site', { p_schedule: id }));
+  /** Send a person to a job site that day (or nowhere when scheduleId is null). He is told right away. */
+  const assign = useAct(({ day, userId, scheduleId }: { day: string; userId: string; scheduleId: string | null }) =>
+    rpc<Told>('schedule_assign', { p_company: companyId, p_day: day, p_user: userId, p_schedule: scheduleId }));
   /** Copy one day's job sites, times, notes and crew onto another day (replaces it). */
   const copyDay = useAct(async ({ from, to }: { from: string; to: string }) => {
     const { data: src, error } = await supabase.from('schedule_sites').select('*, crew:schedule_crew(user_id)').eq('company_id', companyId).eq('day', from);
@@ -77,14 +82,8 @@ export function useScheduleActions() {
       }
     }
   });
-  const send = useAct(async (day: string) => {
-    const { data, error } = await (supabase.rpc as unknown as (f: string, a: object) => Promise<{ data: number; error: { message: string } | null }>)('schedule_send', { p_company: companyId, p_day: day });
-    if (error) throw new Error(error.message);
-    return data;
-  });
-  const seen = useAct(async (day: string) => {
-    const { error } = await (supabase.rpc as unknown as (f: string, a: object) => Promise<{ error: { message: string } | null }>)('schedule_seen', { p_company: companyId, p_day: day });
-    if (error) throw new Error(error.message);
-  });
+  /** Tells only the people who do not have the latest version of the day. Returns how many. */
+  const send = useAct((day: string) => rpc<number>('schedule_send', { p_company: companyId, p_day: day }));
+  const seen = useAct((day: string) => rpc('schedule_seen', { p_company: companyId, p_day: day }));
   return { saveSite, removeSite, assign, copyDay, send, seen };
 }

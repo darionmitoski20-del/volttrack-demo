@@ -5,7 +5,7 @@ import { useCompanyContext } from '@/hooks/useCompanyContext';
 import { useEmployees } from '@/hooks/useEmployees';
 import { useJobSites } from '@/hooks/useJobSites';
 import { useVehicles } from '@/hooks/useVehicles';
-import { addDays, dayKey, fmtDay, fmtTime, useSchedule, useScheduleActions, type SiteDay } from '@/hooks/useSchedule';
+import { addDays, dayKey, fmtDay, fmtTime, toldAt, upToDate, useSchedule, useScheduleActions, type SiteDay } from '@/hooks/useSchedule';
 import { errorMessage } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
 
@@ -31,20 +31,28 @@ function OwnerSchedule() {
   const [sheet, setSheet] = useState<null | { kind: 'person'; userId: string } | { kind: 'addTo'; row: SiteDay } | { kind: 'site'; row: SiteDay } | { kind: 'newSite' }>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 2400); return () => clearTimeout(t); }, [toast]);
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 3500); return () => clearTimeout(t); }, [toast]);
 
   const rows = (sched.data ?? []).filter((r) => r.day === day);
   const people = (employees.data ?? []).filter((m) => m.status === 'active' && m.profile && m.role !== 'owner');
   const busy = new Set(rows.flatMap((r) => r.crew.map((c) => c.user_id)));
   const free = people.filter((p) => !busy.has(p.user_id));
-  const sent = rows.length > 0 && rows.every((r) => r.sent_at);
+  const crew = rows.flatMap((r) => r.crew.map((c) => ({ r, c })));
+  const waiting = crew.filter(({ r, c }) => !upToDate(r, c)).length;   // not told yet, or told an older time / note
+  const anyTold = crew.some(({ r, c }) => toldAt(r, c));
   const daysWithPlan = new Set((sched.data ?? []).map((r) => r.day));
   const name = (uid: string) => people.find((p) => p.user_id === uid)?.profile?.full_name ?? 'Someone';
 
   const fail = (e: unknown) => setError(errorMessage(e));
   const moveTo = async (userId: string, row: SiteDay | null) => {
     setSheet(null); setError(null);
-    try { await act.assign.mutateAsync({ day, userId, scheduleId: row?.id ?? null }); } catch (e) { fail(e); }
+    const who = name(userId).split(' ')[0];
+    try {
+      const told = await act.assign.mutateAsync({ day, userId, scheduleId: row?.id ?? null });
+      if (told === 'phone') setToast(`${who} got a phone alert`);
+      if (told === 'app') setToast(`${who} will see it in the app. Phone alerts are off on ${who}'s phone.`);
+      if (told === 'demo') setToast(`On a real crew, ${who} gets a phone alert now`);
+    } catch (e) { fail(e); }
   };
 
   return (
@@ -79,7 +87,9 @@ function OwnerSchedule() {
               <button key={c.id} type="button" onClick={() => setSheet({ kind: 'person', userId: c.user_id })} className="flex items-center gap-1.5 rounded-full bg-[#f3f4f6] py-1 pl-1 pr-2.5 text-[13px] font-semibold text-ink">
                 <span className="grid h-[26px] w-[26px] place-items-center rounded-full bg-navy-900 text-[11px] font-bold text-white">{initials(c.person?.full_name)}</span>
                 {(c.person?.full_name ?? '').split(' ')[0]}
-                {r.sent_at && <span className={cn('text-[11px]', c.seen_at ? 'font-bold text-emerald-700' : 'font-semibold text-ink-muted')}>{c.seen_at ? 'seen' : 'sent'}</span>}
+                {upToDate(r, c)
+                  ? <span className={cn('text-[11px]', c.seen_at ? 'font-bold text-emerald-700' : 'font-semibold text-ink-muted')}>{c.seen_at ? 'seen' : 'sent'}</span>
+                  : <span className="text-[11px] font-semibold text-amber-800">not sent</span>}
               </button>
             ))}
             <button type="button" onClick={() => setSheet({ kind: 'addTo', row: r })} className="rounded-full border-[1.5px] border-dashed border-[#c9cfdb] px-3 py-1 text-[13px] font-semibold text-ink-muted">+ Add</button>
@@ -105,17 +115,20 @@ function OwnerSchedule() {
         </div>
       </div>
 
-      {/* bottom actions: on a phone a solid bar right on top of the menu (65px), so no card shows through or under it */}
-      <div className="fixed inset-x-0 bottom-[calc(65px+env(safe-area-inset-bottom))] z-20 border-t border-[#eceef3] bg-white px-4 py-2.5 lg:static lg:mt-6 lg:border-0 lg:bg-transparent lg:p-0">
-        {rows.length > 0 && sent ? (
-          <button type="button" disabled={act.send.isPending} onClick={() => act.send.mutate(day, { onSuccess: () => setToast('Changes sent to the crew'), onError: fail })} className="h-12 w-full rounded-2xl bg-[#eef2fb] text-base font-bold text-navy-900 lg:bg-white">Sent · Send changes</button>
-        ) : (
-          <div className="flex gap-2">
-            <button type="button" disabled={act.copyDay.isPending} onClick={() => act.copyDay.mutate({ from: addDays(day, -1), to: day }, { onSuccess: () => setToast(`Copied ${fmtDay(addDays(day, -1))}`), onError: fail })} className="h-12 shrink-0 rounded-2xl bg-[#eef2fb] px-4 text-sm font-semibold text-navy-900 lg:bg-white">Copy previous day</button>
-            <button type="button" disabled={!rows.length || act.send.isPending} onClick={() => act.send.mutate(day, { onSuccess: (n) => setToast(`Sent — ${n} people got a notification`), onError: fail })} className="h-12 flex-1 rounded-2xl bg-volt-500 text-base font-bold text-navy-900 disabled:opacity-50">Send to crew</button>
-          </div>
-        )}
-      </div>
+      {crew.length > 0 && waiting === 0 && <p className="mt-4 text-center text-[13px] text-ink-muted">Everyone on this day was notified.</p>}
+
+      {/* bottom actions, only when there is something to do: on a phone a solid bar right on top of the menu (65px),
+          so no card shows through or under it */}
+      {!sched.isLoading && (crew.length === 0 || waiting > 0) && (
+        <div className="fixed inset-x-0 bottom-[calc(65px+env(safe-area-inset-bottom))] z-20 flex gap-2 border-t border-[#eceef3] bg-white px-4 py-2.5 lg:static lg:mt-6 lg:border-0 lg:bg-transparent lg:p-0">
+          {!anyTold && (
+            <button type="button" disabled={act.copyDay.isPending} onClick={() => act.copyDay.mutate({ from: addDays(day, -1), to: day }, { onSuccess: () => setToast(`Copied ${fmtDay(addDays(day, -1))}`), onError: fail })} className={cn('h-12 rounded-2xl bg-[#eef2fb] px-4 text-sm font-semibold text-navy-900 lg:bg-white', waiting ? 'shrink-0' : 'flex-1')}>Copy previous day</button>
+          )}
+          {waiting > 0 && (
+            <button type="button" disabled={act.send.isPending} onClick={() => act.send.mutate(day, { onSuccess: (n) => setToast(n === 1 ? '1 person was notified' : `${n} people were notified`), onError: fail })} className="h-12 flex-1 rounded-2xl bg-volt-500 text-base font-bold text-navy-900 disabled:opacity-50">{anyTold ? `Send changes (${waiting})` : 'Send to crew'}</button>
+          )}
+        </div>
+      )}
 
       {toast && <div className="fixed bottom-[calc(150px+env(safe-area-inset-bottom))] left-4 right-4 z-40 rounded-[14px] bg-navy-900 px-3.5 py-3 text-sm text-white lg:left-auto lg:right-8 lg:w-80">{toast}</div>}
 
@@ -159,7 +172,7 @@ function SiteSheet({ row, onClose, onError }: { row: SiteDay; onClose: () => voi
       <label className="mt-3 block text-sm text-ink-muted">Note for the crew</label>
       <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Bring the bender, meet the inspector…" className="mt-1.5 w-full rounded-[14px] border border-[#eceef3] bg-white px-3 py-2.5 text-[15px]" />
       <button type="button" onClick={() => { act.saveSite.mutate({ day: row.day, jobSiteId: row.job_site_id, start: time || '07:00', note: note.trim() || null }, { onSuccess: onClose, onError }); }} className="mt-4 h-[54px] w-full rounded-2xl bg-volt-500 text-base font-bold text-navy-900">Save</button>
-      <button type="button" onClick={() => { if (window.confirm('Remove this job site and its crew from this day?')) act.removeSite.mutate(row.id, { onSuccess: onClose, onError }); }} className="mt-2 h-11 w-full rounded-[14px] bg-white text-sm font-semibold text-red-700">Remove from this day</button>
+      <button type="button" onClick={() => { if (window.confirm('Remove this job site and its crew from this day? The crew will be notified.')) act.removeSite.mutate(row.id, { onSuccess: onClose, onError }); }} className="mt-2 h-11 w-full rounded-[14px] bg-white text-sm font-semibold text-red-700">Remove from this day</button>
     </Sheet>
   );
 }
@@ -173,9 +186,9 @@ function MySchedule() {
   const sched = useSchedule(today, until);
   const vehicles = useVehicles();
   const act = useScheduleActions();
-  const mine = (d: string) => (sched.data ?? []).find((r) => r.day === d && r.crew.some((c) => c.user_id === userId));
+  const mine = (d: string) => (sched.data ?? []).find((r) => r.day === d && r.crew.some((c) => c.user_id === userId && toldAt(r, c)));  // not before he is told
   const days = Array.from({ length: 7 }, (_, i) => addDays(today, i));
-  const nextDay = Array.from({ length: 14 }, (_, i) => addDays(today, i)).find((d) => mine(d)?.sent_at) ?? null;
+  const nextDay = Array.from({ length: 14 }, (_, i) => addDays(today, i)).find(mine) ?? null;
   const next = nextDay ? mine(nextDay)! : null;
   const meRow = next?.crew.find((c) => c.user_id === userId);
   const others = next?.crew.filter((c) => c.user_id !== userId).map((c) => (c.person?.full_name ?? '').split(' ')[0]) ?? [];
@@ -216,13 +229,13 @@ function MySchedule() {
             <div key={d} className={cn('flex items-center justify-between gap-3 py-3 text-sm', i > 0 && 'border-t border-[#f0f2f6]')}>
               <b className="text-ink">{d === today ? 'Today' : fmtDay(d, { weekday: 'short', day: 'numeric' })}</b>
               <span className="min-w-0 text-right">
-                {m?.sent_at ? <>{m.site?.name}<br /><span className="text-[13px] text-ink-muted">{fmtTime(m.start_time)}</span></> : <span className="text-[13px] text-ink-muted">Not scheduled yet</span>}
+                {m ? <>{m.site?.name}<br /><span className="text-[13px] text-ink-muted">{fmtTime(m.start_time)}</span></> : <span className="text-[13px] text-ink-muted">Not scheduled yet</span>}
               </span>
             </div>
           );
         })}
       </section>
-      <p className="mt-3 text-center text-xs text-ink-muted">You get a notification when the owner sends or changes your day.</p>
+      <p className="mt-3 text-center text-xs text-ink-muted">You get a notification when the owner puts you on a job site or changes your day.</p>
     </div>
   );
 }
