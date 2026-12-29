@@ -3,6 +3,7 @@ import type { Session } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 import type { Company, CompanyMember, Profile, Role } from '@/lib/database.types';
 import { loadAccess, saveLink, type ClientAccess } from '@/features/clients/api';
+import { BadEmail } from './demoEmail';
 
 interface Membership {
   member: CompanyMember;
@@ -22,7 +23,8 @@ interface AuthState {
 interface AuthContextValue extends AuthState {
   refresh: () => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
-  enterDemo: (role: Role) => Promise<void>;
+  /** With an email when he comes from the sign-in page: it is saved first, then the demo opens. */
+  enterDemo: (role: Role, email?: string) => Promise<void>;
   signOut: () => Promise<void>;
 }
 
@@ -110,13 +112,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [applySession]);
 
   // One-tap entry: anonymous session + join the demo company with the chosen role.
-  const enterDemo = useCallback(async (role: Role) => {
+  const enterDemo = useCallback(async (role: Role, email?: string) => {
     let { data } = await supabase.auth.getSession();
     if (!data.session || !data.session.user.is_anonymous) {
       if (data.session) await supabase.auth.signOut();
       const res = await supabase.auth.signInAnonymously();
       if (res.error) throw res.error;
       data = { session: res.data.session! };
+    }
+    if (email) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const res = await (supabase.rpc as any)('demo_email', { p_email: email, p_role: role });
+      // Only a wrong address stops him here. If saving fails for another reason, he still sees the demo.
+      if (res.error?.code === '22023') throw new BadEmail(res.error.message);
     }
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { error } = await (supabase.rpc as any)('demo_join', { p_role: role });

@@ -45,6 +45,7 @@ for (const dev of sizes) {
     const ctx = await browser.newContext({ ...dev });
     const page = await ctx.newPage();
     await page.goto(`${BASE}/signin`);
+    await page.getByLabel('Email').fill('shots@volttracking.example');  // .example addresses are not saved
     await page.getByRole('button', { name: role === 'owner' ? 'Owner' : 'Employee' }).click();
     await page.waitForURL(role === 'owner' ? /\/app/ : /\/me/, { timeout: 30000 });
     for (const p of role === 'owner' ? OWNER : EMP) {

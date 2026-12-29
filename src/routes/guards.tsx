@@ -5,6 +5,7 @@ import type { Role } from '@/lib/database.types';
 import { FullPageSpinner } from '@/components/ui/Spinner';
 import { LockedScreen } from '@/features/clients/LockedScreen';
 import { savedLink } from '@/features/clients/api';
+import { savedEmail } from '@/features/auth/demoEmail';
 
 /** Requires an authenticated session. */
 export function ProtectedRoute() {
@@ -48,7 +49,7 @@ export function DemoRejoin() {
       if (v === 'owner' || v === 'employee') role = v;
     } catch { /* storage off */ }
     const back = async () => { await signOut(); navigate('/signin', { replace: true }); };
-    if (!role) { void back(); return; }
+    if (!role || !savedEmail()) { void back(); return; }  // the email comes first
     enterDemo(role)
       .then(() => navigate(role === 'owner' ? '/app' : '/me', { replace: true }))
       .catch(() => void back());

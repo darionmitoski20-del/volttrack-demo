@@ -11,8 +11,9 @@ import { ConfirmDialog, Modal } from '@/components/ui/Modal';
 import { FullPageSpinner } from '@/components/ui/Spinner';
 import { ToastProvider, useToast } from '@/components/ui/Toast';
 import { ClientDetails } from './ClientDetails';
+import { DemoEmails } from './DemoEmails';
 import { Switch } from './Switch';
-import { adminRpc, ago, cents, costly, setup, standing, stuck, useDesk, type AdminEvent, type Client, type Overview, type Status, type TrialRequest } from './admin';
+import { adminRpc, ago, cents, costly, setup, standing, stuck, useDesk, type AdminEvent, type Client, type DemoEmail, type Overview, type Status, type TrialRequest } from './admin';
 import { daysLeft, usd } from './api';
 
 const STATUS: Record<Status, { label: string; tone: 'info' | 'success' | 'warning' | 'danger' }> = {
@@ -25,7 +26,7 @@ const STATUS: Record<Status, { label: string; tone: 'info' | 'success' | 'warnin
 type Filter = 'all' | Status;
 const doneOf = (c: Client) => setup(c.usage).filter((s) => s.done).length;
 
-function Panel({ data: all, load, signOut }: { data: Overview; load: () => Promise<void>; signOut: () => Promise<void> }) {
+function Panel({ data: all, emails, load, signOut }: { data: Overview; emails: DemoEmail[]; load: () => Promise<void>; signOut: () => Promise<void> }) {
   const { showToast } = useToast();
   // Real companies by default; the made-up ones can be shown for practice. The demo has only made-up ones.
   const [samples, setSamples] = useState(false);
@@ -178,6 +179,8 @@ function Panel({ data: all, load, signOut }: { data: Overview; load: () => Promi
           )}
         </section>
 
+        {!all.demo && !samples && <DemoEmails list={emails} act={act} busy={busy} />}
+
         {!all.demo && <button type="button" onClick={() => { setSamples((v) => !v); setFilter('all'); setFind(''); }} className="rounded-xl py-3 text-sm font-medium text-ink underline underline-offset-4">{samples ? 'Back to real companies' : 'Show example companies'}</button>}
       </main>
 
@@ -326,7 +329,7 @@ function Door({ error, signIn }: { error: string | null; signIn: (user: string, 
 }
 
 export default function AdminPage() {
-  const { session, data, refused, error, load, signIn, setPassword, signOut } = useDesk();
+  const { session, data, emails, refused, error, load, signIn, setPassword, signOut } = useDesk();
   const [setup, setSetup] = useState(() => new URLSearchParams(window.location.search).get('setup'));
   useEffect(() => {
     const before = document.title;
@@ -349,5 +352,5 @@ export default function AdminPage() {
       </div>
     );
   }
-  return <ToastProvider><Panel data={data} load={load} signOut={signOut} /></ToastProvider>;
+  return <ToastProvider><Panel data={data} emails={emails} load={load} signOut={signOut} /></ToastProvider>;
 }
