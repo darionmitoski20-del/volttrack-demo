@@ -60,7 +60,7 @@ export function MobileNav() {
           <button
             type="button"
             onClick={() => setMoreOpen(true)}
-            className={cn('mx-auto flex w-[62px] flex-col items-center gap-0.5 rounded-xl py-1 text-[11px]', moreActive ? 'bg-volt-300/50 font-semibold text-navy-900' : 'font-medium text-[#8a93a6]')}
+            className={cn('mx-auto flex w-[62px] flex-col items-center gap-0.5 rounded-xl py-1 text-[11px]', moreActive ? 'font-semibold text-navy-900' : 'font-medium text-[#8a93a6]')}
           >
             <Menu className="h-6 w-6" />
             More
@@ -85,7 +85,7 @@ function BottomLink({ tab }: { tab: Tab }) {
       to={tab.to}
       end={tab.end}
       className={({ isActive }) =>
-        cn('mx-auto flex w-[62px] flex-col items-center gap-0.5 rounded-xl py-1 text-[11px]', isActive ? 'bg-volt-300/50 font-semibold text-navy-900' : 'font-medium text-[#8a93a6]')
+        cn('mx-auto flex w-[62px] flex-col items-center gap-0.5 rounded-xl py-1 text-[11px]', isActive ? 'font-semibold text-navy-900' : 'font-medium text-[#8a93a6]')
       }
     >
       <span className="relative">
