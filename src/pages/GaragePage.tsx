@@ -121,12 +121,14 @@ export function GaragePage() {
         </div>
       )}
 
+      {/* on a phone a solid bar right on top of the menu (65px), like on Schedule */}
       {isOwner && (
-        <button type="button" onClick={() => setAdding(true)}
-          className="fixed bottom-[calc(88px+env(safe-area-inset-bottom))] left-4 right-4 z-20 flex h-14 items-center justify-center gap-2.5 rounded-[18px] bg-ink text-base font-bold text-white shadow-[0_10px_24px_rgba(17,24,39,0.25)] lg:static lg:mt-6 lg:w-auto lg:px-6">
-          <span className="grid h-7 w-7 place-items-center rounded-full bg-volt-500 text-ink"><Plus className="h-4 w-4" strokeWidth={3} /></span>
-          Add with photo
-        </button>
+        <div className="fixed inset-x-0 bottom-[calc(65px+env(safe-area-inset-bottom))] z-20 border-t border-[#eceef3] bg-white px-4 py-2.5 lg:static lg:mt-6 lg:border-0 lg:bg-transparent lg:p-0">
+          <button type="button" onClick={() => setAdding(true)} className="flex h-12 w-full items-center justify-center gap-2.5 rounded-2xl bg-ink text-base font-bold text-white lg:h-14 lg:w-auto lg:rounded-[18px] lg:px-6">
+            <span className="grid h-7 w-7 place-items-center rounded-full bg-volt-500 text-ink"><Plus className="h-4 w-4" strokeWidth={3} /></span>
+            Add with photo
+          </button>
+        </div>
       )}
 
       {open && <ItemSheet item={open} url={url(open)} isOwner={isOwner} onClose={() => setOpenId(null)} />}

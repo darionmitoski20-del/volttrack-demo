@@ -105,14 +105,14 @@ function OwnerSchedule() {
         </div>
       </div>
 
-      {/* bottom actions */}
-      <div className="fixed bottom-[calc(76px+env(safe-area-inset-bottom))] left-0 right-0 z-20 bg-gradient-to-t from-[#f6f7fb] via-[#f6f7fb] to-transparent px-4 pb-3 pt-6 lg:static lg:mt-6 lg:bg-none lg:p-0">
+      {/* bottom actions: on a phone a solid bar right on top of the menu (65px), so no card shows through or under it */}
+      <div className="fixed inset-x-0 bottom-[calc(65px+env(safe-area-inset-bottom))] z-20 border-t border-[#eceef3] bg-white px-4 py-2.5 lg:static lg:mt-6 lg:border-0 lg:bg-transparent lg:p-0">
         {rows.length > 0 && sent ? (
-          <button type="button" disabled={act.send.isPending} onClick={() => act.send.mutate(day, { onSuccess: () => setToast('Changes sent to the crew'), onError: fail })} className="h-[54px] w-full rounded-2xl bg-white text-base font-bold text-navy-900">Sent · Send changes</button>
+          <button type="button" disabled={act.send.isPending} onClick={() => act.send.mutate(day, { onSuccess: () => setToast('Changes sent to the crew'), onError: fail })} className="h-12 w-full rounded-2xl bg-[#eef2fb] text-base font-bold text-navy-900 lg:bg-white">Sent · Send changes</button>
         ) : (
           <div className="flex gap-2">
-            <button type="button" disabled={act.copyDay.isPending} onClick={() => act.copyDay.mutate({ from: addDays(day, -1), to: day }, { onSuccess: () => setToast(`Copied ${fmtDay(addDays(day, -1))}`), onError: fail })} className="h-[54px] shrink-0 rounded-2xl bg-white px-4 text-sm font-semibold text-navy-900">Copy previous day</button>
-            <button type="button" disabled={!rows.length || act.send.isPending} onClick={() => act.send.mutate(day, { onSuccess: (n) => setToast(`Sent — ${n} people got a notification`), onError: fail })} className="h-[54px] flex-1 rounded-2xl bg-volt-500 text-base font-bold text-navy-900 disabled:opacity-50">Send to crew</button>
+            <button type="button" disabled={act.copyDay.isPending} onClick={() => act.copyDay.mutate({ from: addDays(day, -1), to: day }, { onSuccess: () => setToast(`Copied ${fmtDay(addDays(day, -1))}`), onError: fail })} className="h-12 shrink-0 rounded-2xl bg-[#eef2fb] px-4 text-sm font-semibold text-navy-900 lg:bg-white">Copy previous day</button>
+            <button type="button" disabled={!rows.length || act.send.isPending} onClick={() => act.send.mutate(day, { onSuccess: (n) => setToast(`Sent — ${n} people got a notification`), onError: fail })} className="h-12 flex-1 rounded-2xl bg-volt-500 text-base font-bold text-navy-900 disabled:opacity-50">Send to crew</button>
           </div>
         )}
       </div>
