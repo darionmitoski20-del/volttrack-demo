@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Camera, Minus, Plus, Search, Sparkles, Trash2, X } from 'lucide-react';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useCompanyContext } from '@/hooks/useCompanyContext';
 import { useJobSites } from '@/hooks/useJobSites';
 import { useMyAssignedSites } from '@/hooks/useAssignments';
+import { DemoNote, useDemoPhotosLeft } from '@/hooks/useDemo';
 import { compressImage } from '@/lib/imageCompression';
 import { errorMessage } from '@/lib/supabase';
 import { cn } from '@/lib/utils';
@@ -26,7 +27,8 @@ export function GaragePage() {
   const [query, setQuery] = useState('');
   const [cat, setCat] = useState('All');
   const [openId, setOpenId] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<File | true | null>(null);  // a file = the photo is already taken
+  const [fresh, setFresh] = useState<string[]>([]);  // just added: first in the list, so they are easy to see
   const [asked, setAsked] = useState<{ q: string; answer: string; ids: string[] } | null>(null);
 
   const list = items.data ?? [];
@@ -35,7 +37,8 @@ export function GaragePage() {
   const q = norm(query).trim();
   const shown = list.filter((i) =>
     (cat === 'All' || (cat === 'Low' ? isLow(i) : i.category === cat))
-    && (!q || q.split(/\s+/).every((w) => norm(`${i.name} ${i.unit} ${i.location ?? ''} ${i.category}`).includes(w)) || (asked?.q === query && asked.ids.includes(i.id))));
+    && (!q || q.split(/\s+/).every((w) => norm(`${i.name} ${i.unit} ${i.location ?? ''} ${i.category}`).includes(w)) || (asked?.q === query && asked.ids.includes(i.id))))
+    .sort((a, b) => Number(fresh.includes(b.id)) - Number(fresh.includes(a.id)));
   const open = list.find((i) => i.id === openId) ?? null;
   const url = (i: GarageItem) => (i.photo_path ? photos.data?.[i.photo_path] : undefined);
 
@@ -53,6 +56,8 @@ export function GaragePage() {
           {list.length} items{lowN > 0 && <b className="text-amber-700"> · {lowN} low</b>}
         </span>
       </div>
+
+      {isOwner && <TryAi onPhoto={setAdding} />}
 
       <form onSubmit={(e) => { e.preventDefault(); doAsk(); }} className="mt-3 flex h-12 items-center gap-2.5 rounded-[14px] bg-[#f3f4f6] pl-3.5 pr-1.5">
         <Search className="h-5 w-5 shrink-0 text-ink-subtle" />
@@ -112,6 +117,7 @@ export function GaragePage() {
                 <span className={cn('absolute left-2 top-2 rounded-lg px-2 py-0.5 text-[11px] font-bold', isLow(i) || Number(i.qty) === 0 ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700')}>
                   {Number(i.qty) === 0 ? 'None left' : isLow(i) ? `Low · ${fmtQty(i.qty)}` : `${fmtQty(i.qty)} in stock`}
                 </span>
+                {fresh.includes(i.id) && <span className="absolute right-2 top-2 rounded-lg bg-navy-900 px-2 py-0.5 text-[11px] font-bold text-white">New</span>}
               </div>
               <p className="mt-2 text-sm font-bold leading-tight text-ink">{i.name}</p>
               <p className="mt-0.5 truncate text-xs text-ink-muted">{i.unit}{i.location ? ` · ${i.location}` : ''}</p>
@@ -132,8 +138,31 @@ export function GaragePage() {
       )}
 
       {open && <ItemSheet item={open} url={url(open)} isOwner={isOwner} onClose={() => setOpenId(null)} />}
-      {adding && <AddSheet onClose={() => setAdding(false)} />}
+      {adding && <AddSheet first={adding === true ? undefined : adding} onClose={() => setAdding(null)} onAdded={(ids) => { setFresh(ids); setQuery(''); setCat('All'); setAdding(null); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />}
     </div>
+  );
+}
+
+/** Demo only: tells the visitor that AI can fill the storage from a photo, and opens the camera. */
+function TryAi({ onPhoto }: { onPhoto: (photo: File) => void }) {
+  const left = useDemoPhotosLeft();
+  if (left === null) return null;
+  if (left === 0) return <div className="mt-3 rounded-[18px] border border-[#e5e7eb] bg-[#f8fafc]"><DemoNote>You used your 2 AI photos in the demo.</DemoNote></div>;
+  return (
+    <section aria-label="Try the AI" className="mt-3 rounded-[18px] border border-[#e5e7eb] bg-[#f8fafc] p-3.5 sm:flex sm:items-center sm:gap-4">
+      <div className="flex min-w-0 flex-1 gap-3">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-navy-900"><Sparkles className="h-5 w-5 text-volt-500" aria-hidden /></span>
+        <div className="min-w-0">
+          <h2 className="text-[15px] font-bold text-ink">Try the AI</h2>
+          <p className="text-sm text-ink-muted">Take a photo of any item and AI adds it to your storage. {left === 1 ? '1 free try left.' : `${left} free tries.`}</p>
+        </div>
+      </div>
+      <label className="mt-3 flex h-12 cursor-pointer items-center justify-center gap-2 rounded-[14px] bg-volt-500 px-5 text-[15px] font-bold text-ink focus-within:ring-2 focus-within:ring-navy-900 focus-within:ring-offset-2 hover:bg-volt-400 sm:mt-0 sm:shrink-0">
+        <Camera className="h-5 w-5" aria-hidden />
+        <span className="lg:hidden">Take a photo</span><span className="hidden lg:inline">Choose a photo</span>
+        <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => { const p = e.target.files?.[0]; e.target.value = ''; if (p) onPhoto(p); }} />
+      </label>
+    </section>
   );
 }
 
@@ -278,7 +307,7 @@ function ItemSheet({ item, url, isOwner, onClose }: { item: GarageItem; url?: st
   );
 }
 
-function AddSheet({ onClose }: { onClose: () => void }) {
+function AddSheet({ first, onClose, onAdded }: { first?: File; onClose: () => void; onAdded: (ids: string[]) => void }) {
   const { companyId } = useCompanyContext();
   const scan = useGarageScan();
   const add = useAddGarageItems();
@@ -297,10 +326,13 @@ function AddSheet({ onClose }: { onClose: () => void }) {
     const small = await compressImage(file).catch(() => file);
     setPhoto(small); setPhotoUrl(URL.createObjectURL(small)); setError(null); setRows([]);
     scan.mutate(small, {
-      onSuccess: (r) => { setRows(r.map((x, k) => ({ ...x, key: k }))); if (!r.length) setError('AI did not find any materials. Add them by hand below.'); },
+      onSuccess: (r) => { setRows(r.map((x, k) => ({ ...x, key: k }))); if (!r.length) setError('AI did not recognize anything. Try a closer photo, or add it by hand below.'); },
       onError: (e) => setError(errorMessage(e)),
     });
   };
+  // Opened with a photo: read it right away (once).
+  const started = useRef(false);
+  useEffect(() => { if (first && !started.current) { started.current = true; void pick(first); } });
   const setRow = (key: number, patch: Partial<ScannedItem>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   const addEmpty = () => setRows((rs) => [...rs, { key: Date.now(), name: '', unit: 'each', count: 1, category: 'Other' }]);
 
@@ -310,8 +342,8 @@ function AddSheet({ onClose }: { onClose: () => void }) {
     setBusy(true); setError(null);
     try {
       const path = photo ? await uploadGaragePhoto(companyId, photo) : null;
-      await add.mutateAsync(ok.map((r) => ({ name: r.name.trim(), unit: r.unit.trim() || 'each', category: r.category, qty: Math.max(0, r.count), min_qty: 0, location: location.trim() || null, photo_path: path })));
-      onClose();
+      const ids = await add.mutateAsync(ok.map((r) => ({ name: r.name.trim(), unit: r.unit.trim() || 'each', category: r.category, qty: Math.max(0, r.count), min_qty: 0, location: location.trim() || null, photo_path: path })));
+      onAdded(ids);
     } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
   };
 
@@ -327,7 +359,7 @@ function AddSheet({ onClose }: { onClose: () => void }) {
       ) : (
         <label className="mt-3 flex aspect-[4/3] w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-[20px] bg-[#f3f4f6] text-center text-sm font-semibold text-ink-muted">
           <Camera className="h-8 w-8" />
-          Take a photo of a shelf
+          Take a photo of an item or a shelf
           <span className="text-xs font-normal">AI lists what it sees</span>
           <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => void pick(e.target.files?.[0])} />
         </label>

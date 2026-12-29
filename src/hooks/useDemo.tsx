@@ -26,6 +26,23 @@ export function useDemoAiLeft(): number | null {
   return demo ? q.data ?? null : null;
 }
 
+/** How many photos AI still reads for this demo visitor. null = not the demo, or not known yet. */
+export function useDemoPhotosLeft(): number | null {
+  const { session } = useAuth();
+  const demo = useIsDemo();
+  const q = useQuery({
+    queryKey: ['demo-photos-left', session?.user.id],
+    enabled: demo,
+    queryFn: async (): Promise<number> => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data, error } = await (supabase.rpc as any)('demo_photos_left');
+      if (error) throw error;
+      return data as number;
+    },
+  });
+  return demo ? q.data ?? null : null;
+}
+
 /** What is off in the demo, and where to get it. */
 export function DemoNote({ children }: { children: React.ReactNode }) {
   return (

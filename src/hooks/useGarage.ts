@@ -73,14 +73,15 @@ export function useAddGarageItems() {
   const { companyId, userId } = useCompanyContext();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (rows: GarageInput[]) => {
-      if (!rows.length) return;
+    mutationFn: async (rows: GarageInput[]): Promise<string[]> => {
+      if (!rows.length) return [];
       const { data, error } = await supabase.from('garage_items')
         .insert(rows.map((r) => ({ ...r, company_id: companyId, created_by: userId })) as never).select('id, qty');
       if (error) throw error;
       const moves = ((data ?? []) as { id: string; qty: number }[]).filter((d) => Number(d.qty) > 0)
         .map((d) => ({ item_id: d.id, company_id: companyId, user_id: userId, change: d.qty, kind: 'add' }));
       if (moves.length) await supabase.from('garage_moves').insert(moves as never);
+      return ((data ?? []) as { id: string }[]).map((d) => d.id);
     },
     onSuccess: () => invalidate(qc),
   });
@@ -129,8 +130,8 @@ export function useGarageTake() {
   });
 }
 
-async function invokePlanAi<T>(body: object): Promise<T> {
-  const { data, error } = await supabase.functions.invoke('plan-ai', { body });
+async function invokeAi<T>(fn: 'plan-ai' | 'storage-scan', body: object): Promise<T> {
+  const { data, error } = await supabase.functions.invoke(fn, { body });
   if (error) {
     const ctx = (error as { context?: Response }).context;
     const j = ctx ? await ctx.json().catch(() => null) : null;
@@ -142,11 +143,14 @@ async function invokePlanAi<T>(body: object): Promise<T> {
 
 export interface ScannedItem { name: string; unit: string; count: number; category: string }
 
+/** A photo of an item or a shelf -> what is on it. */
 export function useGarageScan() {
   const { companyId } = useCompanyContext();
+  const qc = useQueryClient();
   return useMutation({
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['demo-photos-left'] }),
     mutationFn: async (photo: File): Promise<ScannedItem[]> => {
-      const r = await invokePlanAi<{ items: Partial<ScannedItem>[] }>({ action: 'garage_scan', company_id: companyId, image: await toBase64(photo), image_mime: photo.type || 'image/jpeg' });
+      const r = await invokeAi<{ items: Partial<ScannedItem>[] }>('storage-scan', { company_id: companyId, image: await toBase64(photo), image_mime: photo.type || 'image/jpeg' });
       return (r.items ?? []).map((i) => ({
         name: String(i.name ?? '').slice(0, 120), unit: String(i.unit ?? 'each').slice(0, 60),
         count: Math.max(0, Math.round(Number(i.count) || 1)),
@@ -159,6 +163,6 @@ export function useGarageScan() {
 export function useGarageAsk() {
   const { companyId } = useCompanyContext();
   return useMutation({
-    mutationFn: (question: string) => invokePlanAi<{ item_ids: string[]; answer: string }>({ action: 'garage_ask', company_id: companyId, question }),
+    mutationFn: (question: string) => invokeAi<{ item_ids: string[]; answer: string }>('plan-ai', { action: 'garage_ask', company_id: companyId, question }),
   });
 }
