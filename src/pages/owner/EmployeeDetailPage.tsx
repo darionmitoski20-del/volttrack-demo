@@ -16,6 +16,7 @@ import { Card, CardBody, CardHeader, CardTitle } from '@/components/ui/Card';
 import { SkeletonRows, EmptyState } from '@/components/ui/states';
 import { DeleteCrewDialog } from '@/components/forms/DeleteCrewDialog';
 import { SetRateModal } from '@/components/forms/SetRateModal';
+import { ManagerCard } from '@/features/managers/ManagerCard';
 
 interface HoursBreakdown {
   weekMinutes: number;
@@ -186,6 +187,8 @@ export function EmployeeDetailPage() {
           </div>
         </CardBody>
       </Card>
+
+      {member.role === 'employee' && member.status !== 'removed' && <ManagerCard member={member} />}
 
       {/* Current assignment */}
       <Card>

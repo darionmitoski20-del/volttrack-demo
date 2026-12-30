@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useBidsEnabled, useBenderEnabled } from '@/hooks/useCompany';
 import { navFor } from './nav';
+import { useMyManager } from '@/hooks/useManagers';
 import { Avatar } from '@/components/ui/widgets';
 import { Logo } from './Logo';
 import { NotificationsBell } from './NotificationsBell';
@@ -22,7 +23,9 @@ export function TopHeader() {
   const name = profile?.full_name ?? 'Account';
   const bidsEnabled = useBidsEnabled();
   const benderEnabled = useBenderEnabled();
-  const items = navFor(role ?? 'employee', { bidsEnabled, benderEnabled });
+  const { me } = useMyManager();
+  const roleName = me ? 'manager' : role;
+  const items = navFor(role ?? 'employee', { bidsEnabled, benderEnabled, managerPerms: me?.perms });
 
   useEffect(() => {
     if (!mobileMenuOpen) return;
@@ -87,7 +90,7 @@ export function TopHeader() {
               )}
               <div className="hidden min-w-0 lg:block">
                 <p className="truncate text-sm font-semibold text-ink">{membership?.company.name ?? 'VoltTracking'}</p>
-                <p className="text-xs capitalize text-ink-subtle">{role} workspace</p>
+                <p className="text-xs capitalize text-ink-subtle">{roleName} workspace</p>
               </div>
             </>
           )}
@@ -107,7 +110,7 @@ export function TopHeader() {
             <Avatar name={name} url={profile?.avatar_url} id={profile?.id} size="sm" />
             <span className="hidden min-w-0 text-left lg:block">
               <span className="block max-w-36 truncate text-sm font-semibold leading-tight text-ink">{name}</span>
-              <span className="block text-[11px] capitalize leading-tight text-ink-subtle">{role}</span>
+              <span className="block text-[11px] capitalize leading-tight text-ink-subtle">{roleName}</span>
             </span>
             <ChevronDown className="hidden h-4 w-4 text-ink-subtle min-[350px]:block" />
           </button>
@@ -177,7 +180,7 @@ export function TopHeader() {
               );
             })}
             <div className="pt-3">
-              <SwitchView to={role === 'owner' ? 'employee' : 'owner'} />
+              <SwitchView />
             </div>
           </div>
         </nav>

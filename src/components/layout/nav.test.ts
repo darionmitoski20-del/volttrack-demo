@@ -35,3 +35,17 @@ describe('employee nav and the Pipe Bender setting', () => {
     expect(navFor('owner', { benderEnabled: false })).toEqual(navFor('owner'));
   });
 });
+
+describe('manager menu', () => {
+  const crew = (perms?: string[] | null) => navFor('employee', { managerPerms: perms }).filter((i) => i.group === 'My crew').map((i) => i.to);
+  it('is not there for a worker or for the owner', () => {
+    expect(crew()).toEqual([]);
+    expect(crew(null)).toEqual([]);
+    expect(navFor('owner', { managerPerms: ['hours'] })).toEqual(navFor('owner'));
+  });
+  it('shows only what the owner switched on', () => {
+    expect(crew([])).toEqual(['/me/crew']);
+    expect(crew(['live', 'hours'])).toEqual(['/me/crew', '/me/crew/hours']);
+    expect(crew(['live', 'hours', 'schedule'])).toEqual(['/me/crew', '/me/crew/hours', '/me/crew/schedule']);
+  });
+});

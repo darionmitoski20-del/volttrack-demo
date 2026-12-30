@@ -91,9 +91,14 @@ export interface CompanyMember {
   user_id: string;
   role: Role;
   status: MemberStatus;
+  /** the manager he reports to; empty = straight to the owner */
+  manager_id?: string | null;
   created_at: string;
   updated_at: string;
 }
+
+export interface ManagerRow { company_id: string; user_id: string; perms: string[]; all_sites: boolean; created_at: string; updated_at: string }
+export interface ManagerSiteRow { company_id: string; user_id: string; job_site_id: string }
 
 export interface EmployeeInvitation {
   id: string;
@@ -146,6 +151,8 @@ export interface TimeEntry {
   clock_out: string | null;
   employee_note: string | null;
   owner_note: string | null;
+  /** who corrected the shift (owner or manager) */
+  edited_by?: string | null;
   in_lat?: number | null; in_lng?: number | null; in_dist?: number | null;
   out_lat?: number | null; out_lng?: number | null; out_dist?: number | null;
   status: TimeEntryStatus;
@@ -693,6 +700,8 @@ export interface Database {
       profiles: TableDef<Profile>;
       companies: TableDef<Company>;
       company_members: TableDef<CompanyMember>;
+      managers: TableDef<ManagerRow>;
+      manager_sites: TableDef<ManagerSiteRow>;
       employee_invitations: TableDef<EmployeeInvitation>;
       job_sites: TableDef<JobSite>;
       job_site_assignments: TableDef<JobSiteAssignment>;

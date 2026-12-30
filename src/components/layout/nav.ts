@@ -19,6 +19,9 @@ import {
   Warehouse,
   CalendarClock,
   Sparkles,
+  UserCheck,
+  UsersRound,
+  CalendarRange,
   type LucideIcon,
 } from 'lucide-react';
 import type { Role } from '@/lib/database.types';
@@ -29,7 +32,7 @@ export interface NavItem {
   icon: LucideIcon;
   end?: boolean;
   /** Owner side menu heading this item sits under; 'bottom' items sit at the foot of the menu. */
-  group?: 'Workspace' | 'Operations' | 'Insights' | 'Field tools' | 'Account' | 'bottom';
+  group?: 'Workspace' | 'Operations' | 'Insights' | 'My crew' | 'Field tools' | 'Account' | 'bottom';
 }
 
 const OWNER_NAV: NavItem[] = [
@@ -69,7 +72,16 @@ const EMPLOYEE_NAV: NavItem[] = [
   { to: '/me/schedule', label: 'Schedule', icon: CalendarClock, group: 'Workspace' },       // [14]
 ];
 
+/** What a manager gets on top of his own pages, by what the owner lets him do. */
+const MANAGER_NAV: (NavItem & { perm?: string })[] = [
+  { to: '/me/crew', label: 'My crew', icon: UsersRound, group: 'My crew', end: true },
+  { to: '/me/crew/hours', label: 'Approve hours', icon: UserCheck, group: 'My crew', perm: 'hours' },
+  { to: '/me/crew/schedule', label: 'Plan schedule', icon: CalendarRange, group: 'My crew', perm: 'schedule' },
+];
+
 export interface NavOptions {
+  /** A manager's rights; leave out for a worker who is not a manager. */
+  managerPerms?: string[] | null;
   /** Owner turned Bids off in Settings: hide it from the menu. */
   bidsEnabled?: boolean;
   /** Owner turned Pipe Bender off in Settings: hide it from the menu. */
@@ -78,7 +90,9 @@ export interface NavOptions {
 
 export function navFor(role: Role, opts: NavOptions = {}): NavItem[] {
   if (role !== 'owner') {
-    return opts.benderEnabled === false ? EMPLOYEE_NAV.filter((i) => i.to !== '/me/bender') : EMPLOYEE_NAV;
+    const own = opts.benderEnabled === false ? EMPLOYEE_NAV.filter((i) => i.to !== '/me/bender') : EMPLOYEE_NAV;
+    const perms = opts.managerPerms;
+    return perms ? [...own, ...MANAGER_NAV.filter((i) => !i.perm || perms.includes(i.perm))] : own;
   }
   return opts.bidsEnabled === false ? OWNER_NAV.filter((i) => i.to !== '/app/bids') : OWNER_NAV;
 }

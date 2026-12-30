@@ -49,6 +49,8 @@ async function config(): Promise<{ secret: string; keys: Keys }> {
 function target(type: string, owner: boolean): { path: string; button: string } {
   if (type === 'timesheet_reminder') return { path: '/me/timesheets', button: 'Submit my hours' };
   if (type === 'inspection_reminder') return { path: owner ? '/app/inspections' : '/me/inspections', button: 'Open inspections' };
+  if (type.startsWith('crew_')) return { path: '/me/crew/hours', button: 'Open crew hours' };
+  if (type === 'manager') return { path: '/me/crew', button: 'Open my crew' };
   if (type === 'schedule') return { path: owner ? '/app/schedule' : '/me/schedule', button: 'Open schedule' };
   if (type.startsWith('timesheet_') || type === 'reminder_sent') return owner ? { path: '/app/timesheets', button: 'Open timesheets' } : { path: '/me/timesheets', button: 'Open my timesheets' };
   return { path: owner ? '/app' : '/me', button: 'Open VoltTracking' };

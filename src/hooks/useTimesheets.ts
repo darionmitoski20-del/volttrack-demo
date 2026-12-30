@@ -19,7 +19,7 @@ export function useTimesheets(statuses?: TimesheetStatus[], opts: { enabled?: bo
     queryFn: async (): Promise<TimesheetWithProfile[]> => {
       let q = supabase
         .from('timesheets')
-        .select('*, profile:profiles!timesheets_employee_id_fkey(id, full_name, avatar_url)')
+        .select('*, profile:profiles!timesheets_employee_id_fkey(id, full_name, avatar_url), reviewer:profiles!timesheets_reviewed_by_fkey(full_name)')
         .eq('company_id', companyId)
         .order('week_start', { ascending: false });
       if (statuses && statuses.length) q = q.in('status', statuses);
@@ -43,7 +43,7 @@ export function useEmployeeTimesheets(employeeId: string) {
     queryFn: async (): Promise<TimesheetWithProfile[]> => {
       const { data, error } = await supabase
         .from('timesheets')
-        .select('*, profile:profiles!timesheets_employee_id_fkey(id, full_name, avatar_url)')
+        .select('*, profile:profiles!timesheets_employee_id_fkey(id, full_name, avatar_url), reviewer:profiles!timesheets_reviewed_by_fkey(full_name)')
         .eq('employee_id', employeeId)
         .order('week_start', { ascending: false })
         .returns<TimesheetWithProfile[]>();
@@ -57,6 +57,7 @@ export function useEmployeeTimesheets(employeeId: string) {
 export function useWeekEntries(employeeId: string, weekStart: string, weekEnd: string) {
   const { companyId, timezone } = useCompanyContext();
   return useQuery({
+    enabled: !!employeeId && !!weekStart,
     queryKey: ['week-entries', companyId, employeeId, weekStart],
     queryFn: async (): Promise<TimeEntryDetail[]> => {
       const { startUtc, endUtcExclusive } = inclusiveRangeToUtc(weekStart, weekEnd, timezone);

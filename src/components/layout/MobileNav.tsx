@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { BarChart3, CalendarDays, Clock, LayoutGrid, MapPin, Menu, Users } from 'lucide-react';
+import { BarChart3, CalendarDays, Clock, LayoutGrid, MapPin, Menu, Users, UsersRound } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useBidsEnabled, useBenderEnabled } from '@/hooks/useCompany';
 import { mobileNavFor } from './nav';
+import { useMyManager } from '@/hooks/useManagers';
 import { MoreSheet } from './MoreSheet';
 import { FeedbackDialog } from '@/components/FeedbackDialog';
 import { ChatBadge } from '@/components/chat/ChatBadge';
@@ -25,24 +26,30 @@ const EMPLOYEE_TABS: Tab[] = [
   { to: '/me/job-sites', label: 'Job sites', icon: MapPin },
 ];
 
+// a manager opens his crew more often than the list of job sites, which moves to More
+const MANAGER_TABS: Tab[] = [...EMPLOYEE_TABS.slice(0, 3), { to: '/me/crew', label: 'My crew', icon: UsersRound }];
+
 /** Phone bottom bar: 4–5 big targets, everything else under "More". */
 export function MobileNav() {
   const { role } = useAuth();
   const isEmployee = role === 'employee';
   const bidsEnabled = useBidsEnabled();
   const benderEnabled = useBenderEnabled();
-  const items = mobileNavFor(role ?? 'employee', { bidsEnabled, benderEnabled });
+  const { me } = useMyManager();
+  const tabs = !isEmployee ? OWNER_TABS : me ? MANAGER_TABS : EMPLOYEE_TABS;
+  const items = mobileNavFor(role ?? 'employee', { bidsEnabled, benderEnabled, managerPerms: me?.perms });
   const [showAddHours, setShowAddHours] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [feedback, setFeedback] = useState(false);
   const { pathname } = useLocation();
   useEffect(() => setMoreOpen(false), [pathname]);
 
-  const inBar = new Set((isEmployee ? EMPLOYEE_TABS : OWNER_TABS).map((t) => t.to));
+  const inBar = new Set(tabs.map((t) => t.to));
   const rest = items.filter((i) => !inBar.has(i.to));
   if (isEmployee && !rest.some((i) => i.to === '/me/profile')) rest.push({ to: '/me/profile', label: 'Profile', icon: Users });
   if (!isEmployee && !rest.some((i) => i.to === '/app/profile')) rest.push({ to: '/app/profile', label: 'Profile', icon: Users });
-  const moreActive = rest.some((i) => pathname === i.to || pathname.startsWith(`${i.to}/`));
+  const inTab = tabs.some((t) => !t.end && pathname.startsWith(`${t.to}/`));   // a page inside My crew keeps its tab lit
+  const moreActive = !inTab && rest.some((i) => pathname === i.to || pathname.startsWith(`${i.to}/`));
 
   return (
     <>
@@ -56,7 +63,7 @@ export function MobileNav() {
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
         <div className="grid h-[64px] grid-cols-5 items-start pt-1.5">
-          {(isEmployee ? EMPLOYEE_TABS : OWNER_TABS).map((t) => <BottomLink key={t.to} tab={t} />)}
+          {tabs.map((t) => <BottomLink key={t.to} tab={t} />)}
           <button
             type="button"
             onClick={() => setMoreOpen(true)}

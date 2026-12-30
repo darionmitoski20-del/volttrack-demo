@@ -6,6 +6,7 @@ import { useAuth } from '@/features/auth/AuthProvider';
 import { useCompanyContext } from '@/hooks/useCompanyContext';
 import { useMyHoursSummary } from '@/hooks/useMyHoursSummary';
 import { useTimesheets } from '@/hooks/useTimesheets';
+import { useMyManager } from '@/hooks/useManagers';
 import { useVehicleIssues, useVehicles, useVehicleServices, vehicleFlags } from '@/hooks/useVehicles';
 import type { NavItem } from './nav';
 import { SwitchView } from './Sidebar';
@@ -17,6 +18,7 @@ const SUB: Record<string, string> = {
   '/me/materials': 'Receipts', '/me/storage': 'Shop stock', '/me/schedule': 'Where you go', '/app/schedule': 'Who goes where', '/app/storage': 'Shop stock', '/me/bender': 'Offsets', '/me/vehicle': 'Dates',
   '/app/live-hours': 'Working now', '/app/bids': 'Due dates', '/app/timesheets': 'Approve',
   '/app/inspections': 'Schedule', '/app/materials': 'Receipts', '/app/vehicles': 'Vans',
+  '/me/crew': 'Your people', '/me/crew/hours': 'Timesheets', '/me/crew/schedule': 'Who goes where',
   '/app/reports': 'Export', '/app/analysis': 'Trends', '/app/chat': 'Team chat', '/app/settings': 'Company',
 };
 // which group a page goes in; anything not listed goes to the first group
@@ -29,7 +31,8 @@ export function MoreSheet({ items, onClose, onFeedback }: { items: NavItem[]; on
   const status = useStatus(isOwner);
   const pages = items.filter((i) => !/\/profile$/.test(i.to));
   const groups: [string, NavItem[]][] = [
-    [isOwner ? 'Company' : 'My work', pages.filter((i) => !TOOLS.has(i.to))],
+    ...(isOwner ? [] : [['My crew', pages.filter((i) => i.group === 'My crew')] as [string, NavItem[]]]),
+    [isOwner ? 'Company' : 'My work', pages.filter((i) => !TOOLS.has(i.to) && i.group !== 'My crew')],
     [isOwner ? 'Tools and settings' : 'Tools', pages.filter((i) => TOOLS.has(i.to))],
   ];
   const name = profile?.full_name ?? 'Profile';
@@ -77,7 +80,7 @@ export function MoreSheet({ items, onClose, onFeedback }: { items: NavItem[]; on
           <span className="text-xl text-ink-subtle">›</span>
         </button>
         <div className="mt-3">
-          <SwitchView to={isOwner ? 'employee' : 'owner'} />
+          <SwitchView />
         </div>
       </div>
     </div>
@@ -87,6 +90,7 @@ export function MoreSheet({ items, onClose, onFeedback }: { items: NavItem[]; on
 /** Live status lines for a few tiles. */
 function useStatus(isOwner: boolean): Record<string, { text: string; warn?: boolean }> {
   const { userId } = useCompanyContext();
+  const { me } = useMyManager();
   const summary = useMyHoursSummary();
   const submitted = useTimesheets(['submitted']);
   const vehicles = useVehicles();
@@ -100,6 +104,8 @@ function useStatus(isOwner: boolean): Record<string, { text: string; warn?: bool
     if (due) out['/app/vehicles'] = { text: `${due} due`, warn: true };
   } else {
     if (summary.data) out['/me/time-entries'] = { text: `${formatDuration(summary.data.weekMinutes)} week` };
+    const wait = (submitted.data ?? []).filter((t) => me?.people.includes(t.employee_id)).length;
+    if (wait) out['/me/crew/hours'] = { text: `${wait} to approve`, warn: true };
     const van = (vehicles.data ?? []).find((v) => v.driver_id === userId);
     const f = van ? vehicleFlags(van, services.data ?? [])[0] : undefined;
     if (f) out['/me/vehicle'] = { text: f.text.replace(/^Oil change/, 'Oil'), warn: true };

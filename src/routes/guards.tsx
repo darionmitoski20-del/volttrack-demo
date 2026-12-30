@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { DEMO_ROLE_KEY, useAuth } from '@/features/auth/AuthProvider';
+import { DEMO_ROLE_KEY, homeOf, useAuth, type DemoRole } from '@/features/auth/AuthProvider';
 import type { Role } from '@/lib/database.types';
 import { FullPageSpinner } from '@/components/ui/Spinner';
 import { LockedScreen } from '@/features/clients/LockedScreen';
@@ -43,15 +43,15 @@ export function DemoRejoin() {
     started.current = true;
     const link = savedLink();
     if (link) { navigate(`/c/${link}`, { replace: true }); return; }  // a client company's phone
-    let role: Role | null = null;
+    let role: DemoRole | null = null;
     try {
       const v = localStorage.getItem(DEMO_ROLE_KEY);
-      if (v === 'owner' || v === 'employee') role = v;
+      if (v === 'owner' || v === 'manager' || v === 'employee') role = v;
     } catch { /* storage off */ }
     const back = async () => { await signOut(); navigate('/signin', { replace: true }); };
     if (!role || !savedEmail()) { void back(); return; }  // the email comes first
     enterDemo(role)
-      .then(() => navigate(role === 'owner' ? '/app' : '/me', { replace: true }))
+      .then(() => navigate(homeOf(role), { replace: true }))
       .catch(() => void back());
   }, [enterDemo, signOut, navigate]);
   return <FullPageSpinner />;

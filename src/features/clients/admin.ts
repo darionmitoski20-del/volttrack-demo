@@ -21,7 +21,7 @@ export interface Client {
 export interface TrialRequest { id: string; created_at: string; name: string; email: string; company: string | null; phone: string | null; crew: string | null; plan: string | null }
 export interface AdminEvent { id: string; account_id: string | null; audience: 'admin' | 'client'; kind: string; title: string; message: string; read_at: string | null; created_at: string }
 /** Somebody who gave an email to open the demo. stage: paid = has paid, trial = has a company or asked for a trial, demo = only looked. role none = left the email and went no further. */
-export interface DemoEmail { id: string; email: string; role: 'owner' | 'employee' | 'none'; visits: number; first_at: string; last_at: string; opted_out: boolean; phone: string | null; phone_at: string | null; called: boolean; stage: 'demo' | 'trial' | 'paid' }
+export interface DemoEmail { id: string; email: string; role: 'owner' | 'manager' | 'employee' | 'none'; visits: number; first_at: string; last_at: string; opted_out: boolean; phone: string | null; phone_at: string | null; called: boolean; stage: 'demo' | 'trial' | 'paid' }
 export interface Overview { demo: boolean; clients: Client[]; requests: TrialRequest[]; events: AdminEvent[]; unread: number; month_income: number }
 
 export async function adminRpc<T = unknown>(name: string, args?: Record<string, unknown>): Promise<T> {

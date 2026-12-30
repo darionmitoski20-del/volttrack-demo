@@ -60,7 +60,7 @@ export function useSetupSteps(): SetupStep[] | null {
     if (allDone) try { localStorage.setItem(doneKey(companyId), '1'); } catch { /* storage off: fine */ }
   }, [allDone, companyId]);
 
-  if (!f || allDone || finished) return null;
+  if (role !== 'owner' || !f || allDone || finished) return null;   // the demo keeps the owner's answer after a switch
   return [
     { id: 'site', label: 'Create your first job site', description: 'Hours, plans and materials all belong to a job site.', done: !!f.site, to: '/app/job-sites', cta: 'Add job site' },
     { id: 'plan', label: 'Upload your first plan', description: 'AI reads the drawings and counts the devices for you.', done: f.plan, to: f.site ? `/app/job-sites/${f.site}/plans` : '/app/job-sites', cta: 'Upload plan' },

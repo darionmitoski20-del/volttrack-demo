@@ -27,6 +27,7 @@ export interface AssignmentWithProfile extends JobSiteAssignment {
 }
 
 export interface TimesheetWithProfile extends Timesheet {
+  reviewer?: Pick<Profile, 'full_name'> | null;
   profile: Pick<Profile, 'id' | 'full_name' | 'avatar_url'> | null;
 }
 

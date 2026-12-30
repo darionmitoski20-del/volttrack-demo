@@ -66,8 +66,9 @@ export function useScheduleActions() {
   /** Send a person to a job site that day (or nowhere when scheduleId is null). He is told right away. */
   const assign = useAct(({ day, userId, scheduleId }: { day: string; userId: string; scheduleId: string | null }) =>
     rpc<Told>('schedule_assign', { p_company: companyId, p_day: day, p_user: userId, p_schedule: scheduleId }));
-  /** Copy one day's job sites, times, notes and crew onto another day (replaces it). */
-  const copyDay = useAct(async ({ from, to }: { from: string; to: string }) => {
+  /** Owner: copy one day's job sites, times, notes and crew onto another day (replaces it). */
+  const copyDay = useAct(async ({ from, to, onlyMine }: { from: string; to: string; onlyMine?: boolean }) => {
+    if (onlyMine) { await rpc('schedule_copy_mine', { p_company: companyId, p_from: from, p_to: to }); return; }   // a manager: his people, his job sites
     const { data: src, error } = await supabase.from('schedule_sites').select('*, crew:schedule_crew(user_id)').eq('company_id', companyId).eq('day', from);
     if (error) throw error;
     if (!src?.length) throw new Error('Nothing to copy on that day.');

@@ -16,7 +16,7 @@ export function ReviewTimesheetModal({
   timesheet: TimesheetWithProfile | null;
   onClose: () => void;
 }) {
-  const { timezone } = useCompanyContext();
+  const { timezone, role, userId } = useCompanyContext();
   const review = useReviewTimesheet();
   const [comment, setComment] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
@@ -43,6 +43,8 @@ export function ReviewTimesheetModal({
     }
   };
 
+  // the owner can change a decision that a manager (or he) already made
+  const change = role === 'owner' && (timesheet?.status === 'approved' || timesheet?.status === 'rejected');
   const total = (timesheet?.regular_minutes ?? 0) + (timesheet?.overtime_minutes ?? 0);
 
   return (
@@ -58,6 +60,14 @@ export function ReviewTimesheetModal({
             <Total label="Overtime" value={formatDuration(timesheet.overtime_minutes)} />
             <Total label="Total" value={formatDuration(total)} emphasis />
           </div>
+
+          {timesheet.reviewer && (timesheet.status === 'approved' || timesheet.status === 'rejected') && (
+            <p className="text-sm text-ink-muted">
+              {timesheet.status === 'approved' ? 'Approved' : 'Sent back'} by <b className="font-semibold text-ink">{timesheet.reviewed_by === userId ? 'you' : timesheet.reviewer.full_name}</b>
+              {timesheet.reviewed_at && `, ${formatDate(timesheet.reviewed_at, timezone)}`}
+              {timesheet.owner_comment && `: ${timesheet.owner_comment}`}
+            </p>
+          )}
 
           {timesheet.employee_comment && (
             <p className="rounded-xl border border-navy-100 px-3 py-2 text-sm text-ink-muted">
@@ -94,7 +104,7 @@ export function ReviewTimesheetModal({
 
           <div>
             <label htmlFor="review-comment" className="mb-1.5 block text-sm font-medium text-ink">
-              Note {timesheet.status === 'submitted' ? '(required to reject)' : ''}
+              Note {timesheet.status === 'submitted' || (change && timesheet.status === 'approved') ? '(required to reject)' : ''}
             </label>
             <Textarea
               id="review-comment"
@@ -121,9 +131,14 @@ export function ReviewTimesheetModal({
                 </Button>
               </>
             ) : (
-              <Button variant="secondary" onClick={onClose}>
-                Close
-              </Button>
+              <>
+                <Button variant="secondary" onClick={onClose}>
+                  Close
+                </Button>
+                {change && (timesheet.status === 'approved'
+                  ? <Button variant="danger" onClick={() => act(false)} loading={review.isPending}>Change to rejected</Button>
+                  : <Button variant="success" onClick={() => act(true)} loading={review.isPending}>Change to approved</Button>)}
+              </>
             )}
           </div>
         </div>

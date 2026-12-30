@@ -3,15 +3,17 @@ import { errorMessage } from '@/lib/supabase';
 import { formatDateTime } from '@/lib/datetime';
 import { useCompanyContext } from '@/hooks/useCompanyContext';
 import { useCorrections, useDecideCorrection } from '@/hooks/useCorrections';
+import { useScope } from '@/hooks/useManagers';
 import { Button } from '@/components/ui/Button';
 
-/** Owner: the employees' "I forgot to clock in/out" requests waiting for a decision. */
+/** Owner, or a manager for his people: the "I forgot to clock in/out" requests waiting for a decision. */
 export function CorrectionRequestsCard() {
   const { timezone } = useCompanyContext();
   const list = useCorrections(true);
   const decide = useDecideCorrection();
   const [error, setError] = useState<string | null>(null);
-  const rows = list.data ?? [];
+  const { mine } = useScope();
+  const rows = (list.data ?? []).filter((r) => mine(r.employee_id));
   if (!rows.length) return null;
 
   const act = (id: string, approve: boolean) => {

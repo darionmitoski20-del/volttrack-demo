@@ -5,6 +5,7 @@ import { useEditTimeEntry } from '@/hooks/useTimeEntries';
 import { useJobSiteOptions } from '@/hooks/useJobSites';
 import { useCompanyContext } from '@/hooks/useCompanyContext';
 import type { TimeEntryDetail } from '@/hooks/types';
+import { useScope } from '@/hooks/useManagers';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { FormField, Input, Textarea, Select } from '@/components/ui/form';
@@ -19,6 +20,7 @@ export function EditTimeEntryModal({
   const { timezone } = useCompanyContext();
   const edit = useEditTimeEntry();
   const sites = useJobSiteOptions();
+  const scope = useScope();
 
   const [clockIn, setClockIn] = useState('');
   const [clockOut, setClockOut] = useState('');
@@ -68,7 +70,7 @@ export function EditTimeEntryModal({
         )}
         <FormField label="Job site" htmlFor="edit-site">
           <Select id="edit-site" value={jobSiteId} onChange={(e) => setJobSiteId(e.target.value)}>
-            {sites.data?.map((s) => (
+            {sites.data?.filter((s) => scope.site(s.id) || s.id === entry?.job_site_id).map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
               </option>
@@ -93,7 +95,7 @@ export function EditTimeEntryModal({
             />
           </FormField>
         </div>
-        <FormField label="Owner note" htmlFor="edit-note">
+        <FormField label={scope.isOwner ? 'Owner note' : 'Note'} htmlFor="edit-note">
           <Textarea
             id="edit-note"
             value={ownerNote}

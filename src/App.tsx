@@ -5,6 +5,8 @@ import { ProtectedRoute, RequireCompany, RoleRoute } from '@/routes/guards';
 import { AppShell } from '@/components/layout/AppShell';
 import { RequireBids } from '@/components/layout/RequireBids';
 import { RequireBender } from '@/components/layout/RequireBender';
+import { RequirePerm } from '@/components/layout/RequirePerm';
+import { MyCrewPage } from '@/pages/manager/MyCrewPage';
 
 // Auth pages
 import { SignIn } from '@/pages/auth/SignIn';
@@ -37,7 +39,7 @@ import { BenderPage } from '@/pages/employee/BenderPage';
 import { MyVehiclePage } from '@/pages/employee/MyVehiclePage';
 import { AskVoltPage } from '@/pages/AskVoltPage';
 import { GaragePage } from '@/pages/GaragePage';
-import { SchedulePage } from '@/pages/SchedulePage';
+import { SchedulePage, CrewSchedulePage } from '@/pages/SchedulePage';
 import { VehiclesPage } from '@/pages/owner/VehiclesPage';
 import { MyTimesheetsPage } from '@/pages/employee/MyTimesheetsPage';
 import { EmployeeJobSitesPage } from '@/pages/employee/EmployeeJobSitesPage';
@@ -146,6 +148,10 @@ const router = createBrowserRouter([
                   { path: 'storage', element: <GaragePage /> },
                   { path: 'garage', element: <Navigate to="/me/storage" replace /> },
                   { path: 'schedule', element: <SchedulePage /> },
+                  // a manager's pages, each with its own right
+                  { element: <RequirePerm />, children: [{ path: 'crew', element: <MyCrewPage /> }] },
+                  { element: <RequirePerm perm="hours" />, children: [{ path: 'crew/hours', element: <TimesheetsPage /> }] },
+                  { element: <RequirePerm perm="schedule" />, children: [{ path: 'crew/schedule', element: <CrewSchedulePage /> }] },
                   { path: 'stats', element: <EmployeeStatsPage /> },
                   { path: 'profile', element: <EmployeeProfilePage /> },
                 ],

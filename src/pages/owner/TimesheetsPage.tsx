@@ -10,6 +10,9 @@ import { PageHeader, Avatar, TimesheetStatusBadge } from '@/components/ui/widget
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { QueryBoundary, EmptyState } from '@/components/ui/states';
+import { useScope, useManagers } from '@/hooks/useManagers';
+import { useEmployees } from '@/hooks/useEmployees';
+import { CorrectionRequestsCard } from '@/components/CorrectionRequestsCard';
 import { useToast } from '@/components/ui/Toast';
 import { ReviewTimesheetModal } from '@/components/forms/ReviewTimesheetModal';
 
@@ -46,14 +49,25 @@ function WeeklyTimesheets({ switcher }: { switcher: React.ReactNode }) {
   const [tab, setTab] = useState<(typeof TABS)[number]['key']>('submitted');
   const statuses: TimesheetStatus[] | undefined =
     tab === 'all' ? undefined : tab === 'submitted' ? ['submitted'] : [tab];
-  const timesheets = useTimesheets(statuses);
+  const scope = useScope();
+  const all = useTimesheets(statuses);
+  const timesheets = { ...all, data: all.data?.filter((t) => scope.mine(t.employee_id)) } as typeof all;   // a manager: only his people, not his own
+  // owner: who looks at these hours first
+  const managers = useManagers();
+  const crew = useEmployees({ includeRemoved: true });
+  const firstLook = (employeeId: string) => {
+    const boss = crew.data?.find((m) => m.user_id === employeeId)?.manager_id;
+    if (!scope.isOwner || !boss || !managers.data?.some((g) => g.user_id === boss && g.perms.includes('hours'))) return null;
+    return crew.data?.find((m) => m.user_id === boss)?.profile.full_name ?? null;
+  };
   const review = useReviewTimesheet();
   const request = useRequestTimesheetSubmission();
   const [reviewing, setReviewing] = useState<TimesheetWithProfile | null>(null);
 
   const submitted = useMemo(
-    () => (timesheets.data ?? []).filter((t) => t.status === 'submitted'),
-    [timesheets.data],
+    () => (all.data ?? []).filter((t) => t.status === 'submitted' && scope.mine(t.employee_id)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [all.data, scope.mine],
   );
 
   const { showToast } = useToast();
@@ -75,8 +89,8 @@ function WeeklyTimesheets({ switcher }: { switcher: React.ReactNode }) {
   return (
     <div>
       <PageHeader
-        title="Timesheets"
-        subtitle="Review weekly hours and approve payroll."
+        title={scope.isOwner ? 'Timesheets' : 'Crew hours'}
+        subtitle={scope.isOwner ? 'Review weekly hours and approve payroll.' : 'Approve the weekly hours of your people.'}
         actions={
           <div className="flex w-full gap-2 sm:w-auto">
             <Button
@@ -105,6 +119,7 @@ function WeeklyTimesheets({ switcher }: { switcher: React.ReactNode }) {
       />
 
       {switcher}
+      {!scope.isOwner && <CorrectionRequestsCard />}
 
       <div className="mb-4 flex flex-wrap gap-1.5">
         {TABS.map((t) => (
@@ -148,6 +163,10 @@ function WeeklyTimesheets({ switcher }: { switcher: React.ReactNode }) {
                         <span className="text-orange-600"> · {formatDuration(t.overtime_minutes)} OT</span>
                       )}
                     </p>
+                    {t.status === 'submitted' && firstLook(t.employee_id) && <p className="text-xs text-ink-muted">Sent to {firstLook(t.employee_id)}</p>}
+                    {(t.status === 'approved' || t.status === 'rejected') && t.reviewer && (
+                      <p className="text-xs text-ink-muted">{t.status === 'approved' ? 'Approved' : 'Sent back'} by {t.reviewed_by === scope.userId ? 'you' : t.reviewer.full_name}</p>
+                    )}
                   </button>
                   {t.status === 'submitted' ? (
                     <div className="flex shrink-0 items-center gap-1.5">

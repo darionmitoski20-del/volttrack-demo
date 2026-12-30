@@ -58,7 +58,7 @@ export function EmployeeDashboardPage() {
         onAddHours={() => setShowAddHours(true)}
         onCorrection={() => setShowCorrection(true)}
         onEdit={setEditing}
-        pendingRequests={(myRequests.data ?? []).filter((r) => r.status === 'pending').length}
+        pendingRequests={(myRequests.data ?? []).filter((r) => r.status === 'pending' && r.employee_id === userId).length}
       />
       <CorrectionRequestModal open={showCorrection} onClose={() => setShowCorrection(false)} />
       <AddHoursModal open={showAddHours} onClose={() => setShowAddHours(false)} />

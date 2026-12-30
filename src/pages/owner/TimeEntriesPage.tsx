@@ -17,6 +17,7 @@ import { useEmployees } from '@/hooks/useEmployees';
 import { useJobSiteOptions } from '@/hooks/useJobSites';
 import { useCompanyContext } from '@/hooks/useCompanyContext';
 import type { TimeEntryDetail } from '@/hooks/types';
+import { useScope } from '@/hooks/useManagers';
 import { PageHeader, Avatar, TimeEntryStatusBadge } from '@/components/ui/widgets';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -88,7 +89,10 @@ export function TimeEntriesPage({ switcher }: { switcher?: React.ReactNode } = {
     }),
     [employeeId, jobSiteId, status, startKey, endKey],
   );
-  const entriesAll = useTimeEntries(filters);
+  const scope = useScope();
+  const found = useTimeEntries(filters);
+  const entriesAll = scope.isOwner || !found.data ? found : { ...found, data: found.data.filter((e) => scope.mine(e.employee_id)) };   // a manager: only his people
+  const editor = (e: TimeEntryDetail) => (!e.edited_by || e.edited_by === e.employee_id ? null : e.edited_by === scope.userId ? 'you' : employees.data?.find((m) => m.user_id === e.edited_by)?.profile.full_name ?? null);
 
   // Opened from the dashboard's "missed clock-outs" task: show ONLY those shifts.
   const [params, setParams] = useSearchParams();
@@ -105,7 +109,7 @@ export function TimeEntriesPage({ switcher }: { switcher?: React.ReactNode } = {
 
   return (
     <div>
-      <PageHeader title="Timesheets" subtitle="Every shift: review, filter and correct recorded hours." />
+      <PageHeader title={scope.isOwner ? 'Timesheets' : 'Crew hours'} subtitle="Every shift: review, filter and correct recorded hours." />
       {switcher}
       <CorrectionRequestsCard />
 
@@ -140,7 +144,7 @@ export function TimeEntriesPage({ switcher }: { switcher?: React.ReactNode } = {
         <Select aria-label="Employee" value={employeeId} onChange={(e) => setEmployeeId(e.target.value)}>
           <option value="">All employees</option>
           {(employees.data ?? [])
-            .filter((m) => m.role === 'employee')
+            .filter((m) => m.role === 'employee' && scope.mine(m.user_id))
             .map((m) => (
               <option key={m.user_id} value={m.user_id}>
                 {m.profile.full_name}{m.status === 'removed' ? ' (deleted)' : ''}
@@ -221,6 +225,7 @@ export function TimeEntriesPage({ switcher }: { switcher?: React.ReactNode } = {
                       </td>
                       <td className="px-4 py-3">
                         <TimeEntryStatusBadge status={e.status} />
+                        {editor(e) && <span className="mt-0.5 block text-xs text-ink-muted">by {editor(e)}</span>}
                       </td>
                       <td className="px-4 py-3 text-right">
                         <Button variant="ghost" size="sm" icon={<Pencil className="h-4 w-4" />} onClick={() => setEditing(e)}>
@@ -250,6 +255,7 @@ export function TimeEntriesPage({ switcher }: { switcher?: React.ReactNode } = {
                           <div>
                             <p className="text-sm font-medium text-ink">{e.profile?.full_name ?? 'Unknown'}</p>
                             <p className="text-xs text-ink-muted">{e.job_site?.name ?? '—'}</p>
+                            {editor(e) && <p className="text-xs text-ink-muted">Edited by {editor(e)}</p>}
                           </div>
                         </div>
                         <div className="flex items-center gap-2">

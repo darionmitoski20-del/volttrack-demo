@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { UserPlus, Users, RefreshCw, Trash2, X } from 'lucide-react';
 import { formatDuration } from '@/lib/datetime';
 import type { MemberStatus, Role } from '@/lib/database.types';
@@ -28,6 +28,8 @@ import { useAuth } from '@/features/auth/AuthProvider';
 import { SetRateModal } from '@/components/forms/SetRateModal';
 import { DeleteCrewDialog, type CrewToDelete } from '@/components/forms/DeleteCrewDialog';
 import { useEmployeeRates } from '@/hooks/useRates';
+import { useManagers } from '@/hooks/useManagers';
+import { ManagersView } from '@/features/managers/ManagersView';
 
 export function EmployeesPage() {
   const employees = useEmployees();
@@ -48,6 +50,17 @@ export function EmployeesPage() {
   const [rateMember, setRateMember] = useState<{ id: string; name: string; userId: string } | null>(null);
   const rates = useEmployeeRates();
 
+  const [params, setParams] = useSearchParams();
+  const teams = params.get('view') === 'managers';
+  const managers = useManagers();
+  const isManager = (userId: string) => !!managers.data?.some((g) => g.user_id === userId);
+  /** Under the name: "Manager", or whom he reports to. */
+  const place = (m: { user_id: string; manager_id?: string | null }) => {
+    if (isManager(m.user_id)) return 'Manager';
+    const boss = m.manager_id && employees.data?.find((x) => x.user_id === m.manager_id)?.profile.full_name;
+    return boss ? `Reports to ${boss}` : null;
+  };
+
   const pending = invitations.data?.filter((i) => i.status === 'pending') ?? [];
 
   const filtered = useMemo(() => {
@@ -66,7 +79,7 @@ export function EmployeesPage() {
       <PageHeader
         title="Employees"
         subtitle="Manage your crew and pending invitations."
-        actions={
+        actions={!teams &&
           <Button variant="primary" icon={<UserPlus className="h-4 w-4" />} onClick={() => setInviteOpen(true)}>
             {client ? 'Add crew' : 'Invite employee'}
           </Button>
@@ -112,6 +125,16 @@ export function EmployeesPage() {
         </Card>
       )}
 
+      <div className="mb-4 flex w-full rounded-xl bg-navy-50 p-1 sm:inline-flex sm:w-auto" role="tablist" aria-label="Crew view">
+        {([[false, 'Everybody'], [true, 'Managers and teams']] as const).map(([v, label]) => (
+          <button key={label} type="button" role="tab" aria-selected={teams === v} onClick={() => setParams(v ? { view: 'managers' } : {}, { replace: true })}
+            className={`min-h-10 flex-1 rounded-lg px-4 py-2 text-sm font-semibold transition-colors sm:flex-none ${teams === v ? 'bg-white text-ink shadow-sm' : 'text-ink-muted hover:text-ink'}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {teams ? <ManagersView /> : <>
       <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center">
         <SearchInput value={search} onChange={setSearch} placeholder="Search employees…" className="sm:max-w-xs" />
         <div className="flex gap-2">
@@ -184,7 +207,10 @@ export function EmployeesPage() {
                         <span className="font-medium text-ink">{m.profile.full_name}</span>
                       </Link>
                     </td>
-                    <td className="px-4 py-3 capitalize text-ink-muted">{m.role}</td>
+                    <td className="px-4 py-3 text-ink-muted">
+                      <span className="capitalize">{isManager(m.user_id) ? 'Manager' : m.role}</span>
+                      {!isManager(m.user_id) && place(m) && <span className="block text-xs text-ink-subtle">{place(m)}</span>}
+                    </td>
                     <td className="px-4 py-3">
                       <MemberStatusBadge status={m.status} />
                     </td>
@@ -226,9 +252,10 @@ export function EmployeesPage() {
                     <Avatar name={m.profile.full_name} url={m.profile.avatar_url} id={m.profile.id} />
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-medium text-ink">{m.profile.full_name}</p>
-                      <p className="text-xs capitalize text-ink-subtle">
-                        {m.role} · {formatDuration(weeklyHours.data?.[m.user_id] ?? 0)} this week
+                      <p className="text-xs text-ink-subtle">
+                        <span className="capitalize">{isManager(m.user_id) ? 'Manager' : m.role}</span> · {formatDuration(weeklyHours.data?.[m.user_id] ?? 0)} this week
                       </p>
+                      {!isManager(m.user_id) && place(m) && <p className="truncate text-xs text-ink-subtle">{place(m)}</p>}
                     </div>
                     <MemberStatusBadge status={m.status} />
                   </Link>
@@ -254,6 +281,7 @@ export function EmployeesPage() {
           </Card>
         )}
       </QueryBoundary>
+      </>}
 
       {client ? inviteOpen && <CrewLinkModal onClose={() => setInviteOpen(false)} /> : <InviteEmployeeModal open={inviteOpen} onClose={() => setInviteOpen(false)} />}
       <SetRateModal

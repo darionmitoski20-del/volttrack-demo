@@ -26,12 +26,17 @@ interface AuthContextValue extends AuthState {
   /** First step of the demo: saves the email. Throws BadEmail when the address cannot be right. */
   startDemo: (email: string) => Promise<void>;
   /** Second step: opens the demo. With the email when he comes from the sign-in page. */
-  enterDemo: (role: Role, email?: string) => Promise<void>;
+  enterDemo: (role: DemoRole, email?: string) => Promise<void>;
   signOut: () => Promise<void>;
 }
 
 /** Remembers which demo role this browser last picked, to rejoin silently. */
 export const DEMO_ROLE_KEY = 'volttrack-demo-role';
+
+/** The three doors of the demo. A manager is a worker with rights over his own crew, so his role in the company is 'employee'. */
+export type DemoRole = Role | 'manager';
+// eslint-disable-next-line react-refresh/only-export-components
+export const homeOf = (r: DemoRole) => (r === 'owner' ? '/app' : r === 'manager' ? '/me/crew' : '/me');
 
 /** The nameless session a demo visitor works with. */
 async function demoSession(): Promise<Session> {
@@ -43,7 +48,7 @@ async function demoSession(): Promise<Session> {
   return res.data.session!;
 }
 
-async function sendEmail(email: string, role: Role | null) {
+async function sendEmail(email: string, role: DemoRole | null) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { error } = await (supabase.rpc as any)('demo_email', { p_email: email, p_role: role ?? 'none' });
   // Only a wrong address stops him. If saving fails for another reason, he still sees the demo.
@@ -136,7 +141,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   // Joins the demo company with the chosen role.
-  const enterDemo = useCallback(async (role: Role, email?: string) => {
+  const enterDemo = useCallback(async (role: DemoRole, email?: string) => {
     const session = await demoSession();
     if (email) await sendEmail(email, role);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
