@@ -11,9 +11,12 @@ import { ConfirmDialog, Modal } from '@/components/ui/Modal';
 import { FullPageSpinner } from '@/components/ui/Spinner';
 import { ToastProvider, useToast } from '@/components/ui/Toast';
 import { ClientDetails } from './ClientDetails';
-import { DemoCalls, DemoEmails } from './DemoEmails';
+import { AiByCompany } from './AiCostDetails';
+import { CallsToday, ContactBadge, ContactModal } from './Contacts';
+import { DemoEmails } from './DemoEmails';
+import { Funnel } from './Funnel';
 import { Switch } from './Switch';
-import { adminRpc, ago, cents, costly, setup, standing, stuck, useDesk, type AdminEvent, type Client, type DemoEmail, type Overview, type Status, type TrialRequest } from './admin';
+import { adminRpc, ago, cents, costly, setup, standing, stuck, useDesk, type AdminEvent, type Client, type Contact, type DemoEmail, type Overview, type Status, type TrialRequest, type Visitor } from './admin';
 import { daysLeft, usd } from './api';
 
 const STATUS: Record<Status, { label: string; tone: 'info' | 'success' | 'warning' | 'danger' }> = {
@@ -26,7 +29,7 @@ const STATUS: Record<Status, { label: string; tone: 'info' | 'success' | 'warnin
 type Filter = 'all' | Status;
 const doneOf = (c: Client) => setup(c.usage).filter((s) => s.done).length;
 
-function Panel({ data: all, emails, load, signOut }: { data: Overview; emails: DemoEmail[]; load: () => Promise<void>; signOut: () => Promise<void> }) {
+function Panel({ data: all, emails, contacts, visitors, load, signOut }: { data: Overview; emails: DemoEmail[]; contacts: Contact[]; visitors: Visitor[]; load: () => Promise<void>; signOut: () => Promise<void> }) {
   const { showToast } = useToast();
   // Real companies by default; the made-up ones can be shown for practice. The demo has only made-up ones.
   const [samples, setSamples] = useState(false);
@@ -38,6 +41,9 @@ function Panel({ data: all, emails, load, signOut }: { data: Overview; emails: D
   const [openId, setOpenId] = useState<string | null>(null);
   const [asking, setAsking] = useState<Client | null>(null);
   const [news, setNews] = useState(false);
+  const [spent, setSpent] = useState(false);
+  const [person, setPerson] = useState<string | null>(null);
+  const about = (email: string) => contacts.find((c) => c.email === email.toLowerCase());
   const [busy, setBusy] = useState<string | null>(null);
 
   /** Runs one change on the server, then shows the fresh state. */
@@ -64,6 +70,9 @@ function Panel({ data: all, emails, load, signOut }: { data: Overview; emails: D
   const shown = data.clients.filter((c) => (filter === 'all' || c.status === filter)
     && `${c.company} ${c.contact} ${c.email} ${c.phone ?? ''}`.toLowerCase().includes(find.trim().toLowerCase()));
   const opened = data.clients.find((c) => c.id === openId) ?? null;
+  const lead = (email: string) => all.requests.find((r) => r.email.toLowerCase() === email);
+  const who = (email: string) => about(email)?.company || about(email)?.name || lead(email)?.company || lead(email)?.name || email;
+  const phoneOf = (email: string) => about(email)?.phone ?? lead(email)?.phone ?? emails.find((e) => e.email === email)?.phone ?? null;
   const timeOver = asking && asking.status !== 'off' ? true : !!asking?.locks_at && new Date(asking.locks_at) < new Date();
 
   const tabs: { id: Filter; label: string; n: number }[] = [
@@ -91,19 +100,20 @@ function Panel({ data: all, emails, load, signOut }: { data: Overview; emails: D
 
         {samples && <p className="rounded-xl bg-navy-100 px-4 py-3 text-sm text-navy-800">Examples for practice. These companies are made up and start over each morning.</p>}
 
+        {!all.demo && !samples && <CallsToday emails={emails} contacts={contacts} open={setPerson} />}
+
         <Card className="grid grid-cols-2 gap-x-4 gap-y-5 p-5 sm:grid-cols-3 lg:grid-cols-5">
-          {([['On trial', count('trial')], ['Paying', count('paid')], ['Received this month', usd(samples ? 0 : data.month_income)], ['Monthly plans', usd(monthly)], ['AI cost this month', cents(data.clients.reduce((n, c) => n + c.ai.month, 0))]] as const).map(([label, value]) => (
+          {([['On trial', count('trial')], ['Paying', count('paid')], ['Received this month', usd(samples ? 0 : data.month_income)], ['Monthly plans', usd(monthly)]] as const).map(([label, value]) => (
             <div key={label}><p className="text-sm text-ink-muted">{label}</p><p className="mt-0.5 text-2xl font-semibold tabular-nums text-ink">{value}</p></div>
           ))}
+          <button type="button" onClick={() => setSpent(true)} className="text-left"><span className="block text-sm text-ink-muted underline underline-offset-4">AI cost this month</span><span className="mt-0.5 block text-2xl font-semibold tabular-nums text-ink">{cents(data.clients.reduce((n, c) => n + c.ai.month, 0))}</span></button>
         </Card>
-
-        {!all.demo && !samples && <DemoCalls list={emails} act={act} busy={busy} />}
 
         {!samples && data.requests.length > 0 && (
           <section aria-label="New requests">
             <h2 className="mb-2 text-base font-semibold text-ink">New requests</h2>
             <Card className="divide-y divide-navy-100">
-              {data.requests.map((r) => <RequestRow key={r.id} r={r} busy={busy === r.id}
+              {data.requests.map((r) => <RequestRow key={r.id} r={r} busy={busy === r.id} contact={about(r.email)} open={all.demo ? undefined : () => setPerson(r.email.toLowerCase())}
                 approve={() => all.demo ? void act(r.id, 'admin_approve', { p_lead: r.id }, `${r.company || r.name} can start.`) : setApproving(r)}
                 dismiss={() => act(r.id, 'admin_dismiss', { p_lead: r.id }, 'Request removed')} />)}
             </Card>
@@ -181,11 +191,15 @@ function Panel({ data: all, emails, load, signOut }: { data: Overview; emails: D
           )}
         </section>
 
-        {!all.demo && !samples && <DemoEmails list={emails} act={act} busy={busy} />}
+        {!all.demo && !samples && <Funnel list={visitors} />}
+
+        {!all.demo && !samples && <DemoEmails list={emails} contacts={contacts} act={act} busy={busy} />}
 
         {!all.demo && <button type="button" onClick={() => { setSamples((v) => !v); setFilter('all'); setFind(''); }} className="rounded-xl py-3 text-sm font-medium text-ink underline underline-offset-4">{samples ? 'Back to real companies' : 'Show example companies'}</button>}
       </main>
 
+      {spent && <AiByCompany clients={data.clients} open={(id) => { setSpent(false); setOpenId(id); }} onClose={() => setSpent(false)} />}
+      {person && <ContactModal key={person} email={person} title={who(person)} phone={phoneOf(person)} contact={about(person)} act={act} busy={busy} onClose={() => setPerson(null)} />}
       {adding && <AddCompany onClose={() => setAdding(false)} busy={busy === 'add'} add={(v) => act('add', 'admin_add_client', v, 'Company added. The email with their link is on its way.')} />}
       <ConfirmDialog
         open={!!approving}
@@ -197,7 +211,7 @@ function Panel({ data: all, emails, load, signOut }: { data: Overview; emails: D
         onCancel={() => setApproving(null)}
         onConfirm={async () => { const r = approving!; if (await act(r.id, 'admin_approve', { p_lead: r.id }, `The link is on its way to ${r.email}`)) setApproving(null); }}
       />
-      {opened && <ClientDetails c={opened} demo={opened.sample} busy={busy} act={act} onSwitch={() => setAsking(opened)} onClose={() => setOpenId(null)} />}
+      {opened && <ClientDetails c={opened} demo={opened.sample} contact={about(opened.email)} busy={busy} act={act} onSwitch={() => setAsking(opened)} onClose={() => setOpenId(null)} />}
 
       <ConfirmDialog
         open={!!asking}
@@ -238,15 +252,16 @@ function AddCompany({ onClose, busy, add }: { onClose: () => void; busy: boolean
   );
 }
 
-function RequestRow({ r, busy, approve, dismiss }: { r: TrialRequest; busy: boolean; approve: () => void; dismiss: () => void }) {
+function RequestRow({ r, busy, contact, open, approve, dismiss }: { r: TrialRequest; busy: boolean; contact?: Contact; open?: () => void; approve: () => void; dismiss: () => void }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-5 py-4">
       <div className="min-w-0">
-        <p className="font-medium text-ink">{r.company || r.name}</p>
+        <p className="flex flex-wrap items-center gap-2 font-medium text-ink">{open ? <button type="button" onClick={open} className="text-left underline-offset-4 hover:underline">{r.company || r.name}</button> : r.company || r.name}<ContactBadge contact={contact} /></p>
         <p className="break-words text-sm text-ink-muted">{[r.name, r.email, r.phone].filter(Boolean).join(', ')}</p>
-        <p className="text-sm text-ink-muted">{[r.crew && `${r.crew} electricians`, r.plan ? `${r.plan} plan` : 'no plan chosen', ago(r.created_at).toLowerCase()].filter(Boolean).join(', ')}</p>
+        <p className="text-sm text-ink-muted">{[r.crew && (/[a-z]/i.test(r.crew) ? r.crew : `${r.crew} electricians`), r.plan ? `${r.plan} plan` : 'no plan chosen', ago(r.created_at).toLowerCase()].filter(Boolean).join(', ')}</p>
       </div>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
+        {open && <Button variant="secondary" onClick={open}>Notes</Button>}
         <Button variant="secondary" disabled={busy} onClick={dismiss} icon={<X className="h-4 w-4" aria-hidden />}>Remove</Button>
         <Button variant="primary" loading={busy} onClick={approve} icon={<Check className="h-4 w-4" aria-hidden />}>Approve</Button>
       </div>
@@ -331,7 +346,7 @@ function Door({ error, signIn }: { error: string | null; signIn: (user: string, 
 }
 
 export default function AdminPage() {
-  const { session, data, emails, refused, error, load, signIn, setPassword, signOut } = useDesk();
+  const { session, data, emails, contacts, visitors, refused, error, load, signIn, setPassword, signOut } = useDesk();
   const [setup, setSetup] = useState(() => new URLSearchParams(window.location.search).get('setup'));
   useEffect(() => {
     const before = document.title;
@@ -354,5 +369,5 @@ export default function AdminPage() {
       </div>
     );
   }
-  return <ToastProvider><Panel data={data} emails={emails} load={load} signOut={signOut} /></ToastProvider>;
+  return <ToastProvider><Panel data={data} emails={emails} contacts={contacts} visitors={visitors} load={load} signOut={signOut} /></ToastProvider>;
 }

@@ -3,6 +3,7 @@ import type { Session } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 import type { Company, CompanyMember, Profile, Role } from '@/lib/database.types';
 import { loadAccess, saveLink, type ClientAccess } from '@/features/clients/api';
+import { savedFrom } from '@/lib/from';
 import { BadEmail } from './demoEmail';
 
 interface Membership {
@@ -50,7 +51,7 @@ async function demoSession(): Promise<Session> {
 
 async function sendEmail(email: string, role: DemoRole | null) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { error } = await (supabase.rpc as any)('demo_email', { p_email: email, p_role: role ?? 'none' });
+  const { error } = await (supabase.rpc as any)('demo_email', { p_email: email, p_role: role ?? 'none', p_from: savedFrom()?.from ?? null, p_ad: savedFrom()?.ad ?? null });
   // Only a wrong address stops him. If saving fails for another reason, he still sees the demo.
   if (error?.code === '22023') throw new BadEmail(error.message);
 }

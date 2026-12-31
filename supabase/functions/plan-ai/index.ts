@@ -731,7 +731,8 @@ async function handle(req: Request): Promise<Response> {
     if (clientErr) throw clientErr;
     const cost = meter.getStore();
     if (cost && client) cost.save = async (id, model, usage, share) => {
-      const { error } = await admin.rpc('ai_record', { p_company: company_id, p_id: id, p_kind: kindOf(action), p_model: model, p_in: usage?.input_tokens ?? 0, p_out: usage?.output_tokens ?? 0, p_usd: aiCost(model, usage) * share });
+      const { error } = await admin.rpc('ai_record', { p_company: company_id, p_id: id, p_kind: kindOf(action), p_model: model, p_in: usage?.input_tokens ?? 0, p_out: usage?.output_tokens ?? 0, p_usd: aiCost(model, usage) * share,
+        p_user: u.user.id, p_action: action, p_ref: String(body.version_id ?? body.question_id ?? '') });  // who and for what; never the words of a question
       if (error) console.error('ai_record', error.message);
     };
     // DEMO: the link is public and the AI key is ours. No plan readings, 2 questions and 2 photo readings per visitor,

@@ -93,6 +93,8 @@ Deno.serve(async (req) => {
     name: clean(b.name, 120), email: clean(b.email, 200).toLowerCase(), company: clean(b.company, 160),
     phone: clean(b.phone, 40), crew: clean(b.crew, 20), plan: clean(b.plan, 20), source: clean(b.source, 60),
   };
+  // Where the person first came from (Facebook, Google, an ad), kept by the website: from.js
+  const mark = (v: unknown) => clean(v, 80).toLowerCase().replace(/[^a-z0-9 ._-]+/g, ' ').trim().slice(0, 40) || null;
   if (!lead.name) return json({ error: 'Please enter your name.' }, 400);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(lead.email)) return json({ error: 'Please enter a valid email.' }, 400);
 
@@ -107,7 +109,7 @@ Deno.serve(async (req) => {
   ]);
   if ((byEmail ?? 0) >= 3 || (byIp ?? 0) >= 10) return json({ error: 'Too many sign-ups. Please try again later or email contact@volttracking.app.' }, 429);
 
-  const { data: row } = await db.from('site_leads').insert({ ...lead, ip }).select('id').single();
+  const { data: row } = await db.from('site_leads').insert({ ...lead, ip, came_from: mark(b.came_from), ad: mark(b.ad) }).select('id').single();
 
   const site = lead.source === 'website-package';
   const rows: [string, string][] = [
