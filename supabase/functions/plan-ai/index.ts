@@ -189,27 +189,6 @@ const VEHICLE_PROMPTS: Record<string, string> = {
   odometer: `This is a photo of a vehicle dashboard. Read the ODOMETER (total miles, not the trip meter). Return ONLY this JSON: { "odometer": integer or null }`,
 };
 
-const BEND_PROMPT = `An electrician describes a conduit bend (EMT, hand bender) in plain words, maybe in broken English or Macedonian.
-Pick the bend and the numbers for a calculator. Return ONLY this JSON, no other text:
-{ "type": "offset" | "stub" | "back2back" | "saddle3" | "saddle4",
-  "size": "1/2\"" | "3/4\"" | "1\"" | "1-1/4\"",
-  "angle": 10 | 22.5 | 30 | 45 | 60,
-  "height": inches or null, "distance": inches or null, "width": inches or null, "length": inches or null,
-  "summary": "one short sentence: what bend this is and why",
-  "assumptions": [ "each thing you assumed, short" ],
-  "question": "one short question if something needed is missing, else null" }
-Pick the type like this:
-- The pipe goes over/around something and then COMES BACK to the same line: a SADDLE. Round pipe in the way = saddle3; box, beam, duct, anything flat or wide = saddle4.
-- The pipe moves to a NEW line and stays there (off the wall to a box, from one wall plane to another): offset, "height" = how far it moves.
-Meaning: stub = 90 up the wall, "height" = stub height;
-back2back = two 90s, "length" = outside to outside; saddle3 = cross a round pipe, "height" = its outside diameter, "distance" = to its center;
-saddle4 = cross a wide obstacle, "height" = how high it sticks out, "width" = how wide; "distance" = from the end of the pipe to the obstacle.
-All lengths in INCHES (5 feet = 60). Default size 3/4" and angle 30 (22.5 for offsets under 2"; 45 when the space is tight) when not said.
-A standard 4" square box sticks out about 2-1/2" and is 4" wide - say so in assumptions when you use it. "Starts 5 feet from the end" means distance = 60.
-Only ask a question when a needed number is truly missing (never ask about spacing between bends: the calculator works that out).
-Example: "3/4 pipe on the wall, go around a 4 inch box that starts 5 feet from the end" ->
-{"type":"saddle4","size":"3/4\"","angle":30,"height":2.5,"distance":60,"width":4,"length":null,"summary":"4-point saddle over the box and back to the wall","assumptions":["4\" square box sticks out 2-1/2\" and is 4\" wide"],"question":null}`;
-
 const QA_PROMPT = `Answer the question about the attached electrical drawing set for an electrical contractor.
 Be specific and short. Mention sheet numbers and rooms. If the drawings do not say, say so.
 Answer in the same language as the question.`;
@@ -1289,56 +1268,6 @@ If nothing matches, item_ids is [] and say it is not in storage. Never invent it
         answer = (out.content ?? []).map((c: { text?: string }) => c.text ?? '').join('');
       }
       return json({ scan: parseJson(answer) });
-    }
-
-    // ---------------------------------------------------------------- conduit bend described in words -> calculator inputs (cheapest model)
-    if (action === 'bend') {
-      const text = String(body.text ?? '').trim().slice(0, 2000);
-      const img = typeof body.image === 'string' && body.image.length > 100 ? body.image : '';
-      const imgMime = /^image\/(png|jpe?g|webp)$/.test(String(body.mime ?? '')) ? String(body.mime) : 'image/jpeg';
-      if (img.length > 8_000_000) return json({ error: 'The photo is too big' }, 400);
-      if (text.length < 4 && !img) return json({ error: 'Describe the bend or add a photo' }, 400);
-      const photoNote = img ? `\n\nA PHOTO of the spot is attached. Use it to see what is in the way (box, pipe, beam, duct, corner) and pick the type and a sensible angle.
-Read measurements from the photo ONLY from a tape measure or ruler you can clearly see; never estimate inches by eye. Any number you could not read or was not written goes to "question" (ask for the most important one).` : '';
-      const prompt = `${BEND_PROMPT}${photoNote}\n\nThe electrician wrote:\n<<${text || '(nothing, only the photo)'}>>`;
-      let answer = '';
-      if (PROVIDER === 'openai') {
-        let lastErr = '';
-        const models = img
-          ? [Deno.env.get('BEND_PHOTO_MODEL'), 'gpt-6.1-terra', 'gpt-6.1-sol', 'gpt-5-mini', 'gpt-5-nano']
-          : [Deno.env.get('BEND_MODEL'), 'gpt-5-nano', 'gpt-4.1-nano', 'gpt-5-mini'];
-        // deno-lint-ignore no-explicit-any
-        const content: any[] = [{ type: 'input_text', text: prompt }];
-        if (img) content.push({ type: 'input_image', image_url: `data:${imgMime};base64,${img}`, detail: 'high' });
-        for (const model of models.filter(Boolean) as string[]) {
-          const r = await aiFetch('https://api.openai.com/v1/responses', {
-            method: 'POST',
-            headers: { Authorization: `Bearer ${OPENAI_KEY}`, 'content-type': 'application/json' },
-            body: JSON.stringify({
-              model, input: [{ role: 'user', content }], text: { format: { type: 'json_object' } },
-              ...(/^gpt-5/.test(model) ? { reasoning: { effort: 'minimal' } } : {}),
-            }),
-          });
-          const out = await r.json().catch(() => ({}));
-          if (r.ok) { answer = openaiText(out); break; }
-          lastErr = out?.error?.message ?? `HTTP ${r.status}`;
-          if (!/model|not found|does not exist|access/i.test(lastErr)) break;
-        }
-        if (!answer) return json({ error: lastErr || 'AI did not answer' }, 502);
-      } else {
-        const r = await aiFetch('https://api.anthropic.com/v1/messages', {
-          method: 'POST',
-          headers: { 'x-api-key': ANTHROPIC_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-          body: JSON.stringify({
-            model: img ? (Deno.env.get('BEND_PHOTO_MODEL') || 'claude-sonnet-5-5') : (Deno.env.get('BEND_MODEL') || 'claude-haiku-5-5'), max_tokens: 700,
-            messages: [{ role: 'user', content: img ? [{ type: 'image', source: { type: 'base64', media_type: imgMime, data: img } }, { type: 'text', text: prompt }] : prompt }],
-          }),
-        });
-        const out = await r.json().catch(() => ({}));
-        if (!r.ok) return json({ error: out?.error?.message ?? `HTTP ${r.status}` }, 502);
-        answer = (out.content ?? []).map((c: { text?: string }) => c.text ?? '').join('');
-      }
-      return json({ bend: parseJson(answer) });
     }
 
     if (action === 'parse_punch') {
