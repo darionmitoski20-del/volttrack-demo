@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
-import { Briefcase, HardHat, UsersRound } from 'lucide-react';
+import { Briefcase, HardHat } from 'lucide-react';
 import { homeOf, useAuth, type DemoRole } from '@/features/auth/AuthProvider';
 import { BadEmail, betterEmail, cleanEmail, saveEmail, savedEmail, validEmail } from '@/features/auth/demoEmail';
 import { errorMessage } from '@/lib/supabase';
@@ -12,7 +12,7 @@ import { AuthLayout } from './AuthLayout';
 
 type Who = DemoRole;
 
-/** The door of the public demo: first the email, then Owner, Manager or Employee. Client companies have their own link (/c/...). */
+/** The door of the public demo: first the email, then Owner or Employee (the manager view is inside, under "Look at the demo as"). Client companies have their own link (/c/...). */
 export function SignIn() {
   // Asked once on this device. "Change" brings the first step back.
   const [email, setEmail] = useState(savedEmail);
@@ -123,9 +123,6 @@ function PickSide({ email, plan, change }: { email: string; plan: string | null;
       {error && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       <Button type="button" autoFocus variant="primary" fullWidth size="lg" loading={busy === 'owner'} disabled={busy !== null} onClick={() => enter('owner')}>
         <Briefcase className="mr-2 h-5 w-5" aria-hidden /> Owner
-      </Button>
-      <Button type="button" variant="secondary" fullWidth size="lg" loading={busy === 'manager'} disabled={busy !== null} onClick={() => enter('manager')}>
-        <UsersRound className="mr-2 h-5 w-5" aria-hidden /> Manager
       </Button>
       <Button type="button" variant="secondary" fullWidth size="lg" loading={busy === 'employee'} disabled={busy !== null} onClick={() => enter('employee')}>
         <HardHat className="mr-2 h-5 w-5" aria-hidden /> Employee
