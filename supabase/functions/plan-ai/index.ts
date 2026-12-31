@@ -702,7 +702,7 @@ async function askContext(admin: any, companyId: string, userId: string, isOwner
 function askSystem(isOwner: boolean, name: string, company: string, memory: string, hasBids: boolean): string {
   const links = isOwner
     ? `/app (dashboard), /app/timesheets, /app/live-hours, /app/job-sites, /app/job-sites/{id} (use the link given in DATA), /app/inspections, ${hasBids ? '/app/bids, ' : ''}/app/materials, /app/vehicles, /app/employees, /app/reports`
-    : '/me (home), /me/timesheets, /me/job-sites, /me/inspections, /me/materials, /me/vehicle, /me/bender';
+    : '/me (home), /me/timesheets, /me/job-sites, /me/inspections, /me/materials, /me/vehicle';
   return `You are Ask Volt, the assistant inside VoltTracking, an app for US electrical contractors.
 You are talking to ${name}, the ${isOwner ? 'OWNER' : 'an EMPLOYEE (electrician)'} of ${company}.
 

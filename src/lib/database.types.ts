@@ -69,8 +69,6 @@ export interface Company {
   mount_standards?: Record<string, string> | null;
   /** Bids feature on (default) or off. Missing until migration 0043 runs, so treat missing as on. */
   bids_enabled?: boolean | null;
-  /** Pipe Bender feature on (default) or off. Missing until migration 0048 runs, so treat missing as on. */
-  bender_enabled?: boolean | null;
   time_mode?: 'clock' | 'manual' | null;
   overtime_alert_hours: number;
   created_at: string;

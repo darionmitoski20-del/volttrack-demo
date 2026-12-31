@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Bell, Building2, CheckCircle2, Clock, Database, Download, FileStack, Gavel, LayoutGrid, MapPin, Pencil, Ruler, Send } from 'lucide-react';
+import { Bell, Building2, CheckCircle2, Clock, Database, Download, FileStack, Gavel, LayoutGrid, MapPin, Pencil, Send } from 'lucide-react';
 import { errorMessage } from '@/lib/supabase';
 import { COMMON_TIMEZONES } from '@/lib/datetime';
 import { useAuth } from '@/features/auth/AuthProvider';
-import { useCompany, useUpdateCompany, useBidsAccess, useSetBidsEnabled, useBenderEnabled, useSetBenderEnabled, useTimeMode, useSetTimeMode } from '@/hooks/useCompany';
+import { useCompany, useUpdateCompany, useBidsAccess, useSetBidsEnabled, useTimeMode, useSetTimeMode } from '@/hooks/useCompany';
 import { useRequestTimesheetSubmission } from '@/hooks/useTimesheets';
 import { useBackups, downloadBackup } from '@/hooks/useBackups';
 import { PageHeader } from '@/components/ui/widgets';
@@ -45,6 +45,7 @@ type Values = z.infer<typeof schema>;
 
 export function SettingsPage() {
   const company = useCompany();
+  const bidsIncluded = useBidsAccess().included;   // the only optional part left, so the card is there only with it
   const update = useUpdateCompany();
   const { refresh } = useAuth();
   const requestSubmission = useRequestTimesheetSubmission();
@@ -241,9 +242,9 @@ export function SettingsPage() {
               <div className="mt-4"><PhoneAlerts variant="row" text="Know right away about hours, chat, inspections, low storage and forgotten clock outs." /></div>
             </Section>
 
-            <Section id="features" icon={LayoutGrid} title="Features" tip="Turn off what your company does not use. It disappears from the menu and the dashboard. Nothing is deleted: turn it back on to see everything again.">
+            {bidsIncluded && <Section id="features" icon={LayoutGrid} title="Features" tip="Turn off what your company does not use. It disappears from the menu and the dashboard. Nothing is deleted: turn it back on to see everything again.">
               <FeaturesGrid />
-            </Section>
+            </Section>}
 
             <BackupsSection />
 
@@ -343,8 +344,6 @@ function FeaturesGrid() {
   const company = useCompany();
   const bids = useBidsAccess();
   const setBids = useSetBidsEnabled();
-  const benderEnabled = useBenderEnabled();
-  const setBender = useSetBenderEnabled();
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       {bids.included && (
@@ -360,17 +359,6 @@ function FeaturesGrid() {
           migrationHint="Run migration 0043 in Supabase, then try again."
         />
       )}
-      <FeatureRow
-        id="bender-toggle-label"
-        icon={Ruler}
-        label="Pipe Bender"
-        description="Offsets and saddles"
-        enabled={benderEnabled}
-        loading={company.isLoading}
-        setEnabled={setBender}
-        columnName="bender_enabled"
-        migrationHint="Run migration 0048 in Supabase, then try again."
-      />
     </div>
   );
 }
@@ -440,7 +428,7 @@ function FeatureRow({
   description: string;
   enabled: boolean;
   loading: boolean;
-  setEnabled: ReturnType<typeof useSetBidsEnabled> | ReturnType<typeof useSetBenderEnabled>;
+  setEnabled: ReturnType<typeof useSetBidsEnabled>;
   columnName: string;
   migrationHint: string;
 }) {

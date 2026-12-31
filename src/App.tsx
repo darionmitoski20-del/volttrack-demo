@@ -4,7 +4,6 @@ import { useAuth } from '@/features/auth/AuthProvider';
 import { ProtectedRoute, RequireCompany, RoleRoute } from '@/routes/guards';
 import { AppShell } from '@/components/layout/AppShell';
 import { RequireBids } from '@/components/layout/RequireBids';
-import { RequireBender } from '@/components/layout/RequireBender';
 import { RequirePerm } from '@/components/layout/RequirePerm';
 import { MyCrewPage } from '@/pages/manager/MyCrewPage';
 
@@ -35,7 +34,6 @@ import { OwnerProfilePage } from '@/pages/owner/OwnerProfilePage';
 // Employee pages
 import { EmployeeDashboardPage } from '@/pages/employee/EmployeeDashboardPage';
 import { MyTimeEntriesPage } from '@/pages/employee/MyTimeEntriesPage';
-import { BenderPage } from '@/pages/employee/BenderPage';
 import { MyVehiclePage } from '@/pages/employee/MyVehiclePage';
 import { AskVoltPage } from '@/pages/AskVoltPage';
 import { GaragePage } from '@/pages/GaragePage';
@@ -137,12 +135,7 @@ const router = createBrowserRouter([
                   { path: 'chat', element: <ChatPage /> },
                   { path: 'inspections', element: <InspectionsPage /> },
                   { path: 'materials', element: <EmployeeMaterialsPage /> },
-                  {
-                    element: <RequireBender />,
-                    children: [
-                      { path: 'bender', element: <BenderPage /> },
-                    ],
-                  },
+                  { path: 'bender', element: <Navigate to="/me" replace /> },   // Pipe Bender was removed; old links still open the app
                   { path: 'vehicle', element: <MyVehiclePage /> },
                   { path: 'ask', element: <AskVoltPage /> },
                   { path: 'storage', element: <GaragePage /> },

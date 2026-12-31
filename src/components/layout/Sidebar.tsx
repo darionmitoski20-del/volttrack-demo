@@ -6,7 +6,7 @@ import { errorMessage } from '@/lib/supabase';
 import { useToast } from '@/components/ui/Toast';
 import { useQueryClient } from '@tanstack/react-query';
 import { homeOf, useAuth, type DemoRole } from '@/features/auth/AuthProvider';
-import { useBidsEnabled, useBenderEnabled } from '@/hooks/useCompany';
+import { useBidsEnabled } from '@/hooks/useCompany';
 import { useTimesheets } from '@/hooks/useTimesheets';
 import { useMyManager } from '@/hooks/useManagers';
 import { navFor, type NavItem } from './nav';
@@ -16,7 +16,7 @@ import { ChatBadge } from '@/components/chat/ChatBadge';
 const OWNER_GROUPS = ['Workspace', 'Operations', 'Insights'] as const;
 const EMPLOYEE_GROUPS = ['Workspace', 'My crew', 'Field tools', 'Account'] as const;
 // Employee menu order inside Workspace, as on the design.
-const EMP_ORDER = ['/me', '/me/time-entries', '/me/timesheets', '/me/schedule', '/me/calendar', '/me/job-sites', '/me/chat', '/me/materials', '/me/inspections', '/me/storage', '/me/vehicle', '/me/bender', '/me/ask', '/me/profile', '/me/stats'];
+const EMP_ORDER = ['/me', '/me/time-entries', '/me/timesheets', '/me/schedule', '/me/calendar', '/me/job-sites', '/me/chat', '/me/materials', '/me/inspections', '/me/storage', '/me/vehicle', '/me/ask', '/me/profile', '/me/stats'];
 
 function Item({ item, badge }: { item: NavItem; badge?: number }) {
   const Icon = item.icon;
@@ -90,9 +90,8 @@ export function SwitchView() {
 export function Sidebar() {
   const { role } = useAuth();
   const bidsEnabled = useBidsEnabled();
-  const benderEnabled = useBenderEnabled();
   const { me } = useMyManager();
-  const items = navFor(role ?? 'employee', { bidsEnabled, benderEnabled, managerPerms: me?.perms });
+  const items = navFor(role ?? 'employee', { bidsEnabled, managerPerms: me?.perms });
   const isOwner = role === 'owner';
   const submitted = useTimesheets(['submitted'], { enabled: isOwner || !!me?.perms.includes('hours') }).data ?? [];
   const pending = isOwner ? submitted.length : submitted.filter((t) => me?.people.includes(t.employee_id)).length;

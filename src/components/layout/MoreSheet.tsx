@@ -15,14 +15,14 @@ import { SwitchView } from './Sidebar';
 const SUB: Record<string, string> = {
   '/me/time-entries': 'Shifts', '/me/timesheets': 'Send week', '/me/calendar': 'Month',
   '/me/job-sites': 'Your sites', '/me/inspections': 'Upcoming', '/me/stats': 'Your month',
-  '/me/materials': 'Receipts', '/me/storage': 'Shop stock', '/me/schedule': 'Where you go', '/app/schedule': 'Who goes where', '/app/storage': 'Shop stock', '/me/bender': 'Offsets', '/me/vehicle': 'Dates',
+  '/me/materials': 'Receipts', '/me/storage': 'Shop stock', '/me/schedule': 'Where you go', '/app/schedule': 'Who goes where', '/app/storage': 'Shop stock', '/me/vehicle': 'Dates',
   '/app/live-hours': 'Working now', '/app/bids': 'Due dates', '/app/timesheets': 'Approve',
   '/app/inspections': 'Schedule', '/app/materials': 'Receipts', '/app/vehicles': 'Vans',
   '/me/crew': 'Your people', '/me/crew/hours': 'Timesheets', '/me/crew/schedule': 'Who goes where',
   '/app/reports': 'Export', '/app/analysis': 'Trends', '/app/chat': 'Team chat', '/app/settings': 'Company',
 };
 // which group a page goes in; anything not listed goes to the first group
-const TOOLS = new Set(['/me/storage', '/me/materials', '/me/bender', '/me/vehicle', '/app/reports', '/app/analysis', '/app/chat', '/app/settings']);
+const TOOLS = new Set(['/me/storage', '/me/materials', '/me/vehicle', '/app/reports', '/app/analysis', '/app/chat', '/app/settings']);
 
 /** "More" on phones: a sheet from the bottom with tiles in 3 columns. */
 export function MoreSheet({ items, onClose, onFeedback }: { items: NavItem[]; onClose: () => void; onFeedback: () => void }) {

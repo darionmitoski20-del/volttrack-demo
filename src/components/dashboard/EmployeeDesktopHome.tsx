@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarClock, ChevronRight, Clock, Coffee, LogIn, LogOut, MapPin, Package, Pencil, Ruler, Sparkles, type LucideIcon } from 'lucide-react';
+import { CalendarClock, ChevronRight, Clock, Coffee, LogIn, LogOut, MapPin, Package, Pencil, Sparkles, type LucideIcon } from 'lucide-react';
 import { errorMessage } from '@/lib/supabase';
 import { formatDate, formatTime, minutesBetween } from '@/lib/datetime';
 import { useActiveShift, useClockActions } from '@/hooks/useClock';
@@ -119,7 +119,7 @@ function ToolTile({ to, icon: Icon, tint, label }: { to: string; icon: LucideIco
 export function EmployeeDesktopHome(props: {
   firstName: string; timezone: string; todayMinutes: number; mode: 'clock' | 'manual';
   site: (Pick<JobSite, 'id' | 'name' | 'address'> & { lat?: number | null; lng?: number | null }) | null;
-  siteLabel: string; benderEnabled: boolean; recent: TimeEntryDetail[];
+  siteLabel: string; recent: TimeEntryDetail[];
   onAddHours: () => void; onCorrection: () => void; onEdit: (e: TimeEntryDetail) => void; pendingRequests: number;
 }) {
   const { site, timezone } = props;
@@ -173,8 +173,7 @@ export function EmployeeDesktopHome(props: {
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <ToolTile to="/me/time-entries" icon={Clock} tint="bg-blue-50 text-blue-600" label="My hours" />
         <ToolTile to="/me/materials" icon={Package} tint="bg-amber-50 text-amber-600" label="Materials" />
-        {props.benderEnabled ? <ToolTile to="/me/bender" icon={Ruler} tint="bg-emerald-50 text-emerald-600" label="Pipe Bender" />
-          : <ToolTile to="/me/timesheets" icon={CalendarClock} tint="bg-emerald-50 text-emerald-600" label="Timesheets" />}
+        <ToolTile to="/me/timesheets" icon={CalendarClock} tint="bg-emerald-50 text-emerald-600" label="Timesheets" />
         <ToolTile to="/me/ask" icon={Sparkles} tint="bg-violet-50 text-violet-600" label="Ask Volt" />
       </div>
 

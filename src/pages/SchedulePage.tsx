@@ -189,7 +189,7 @@ function SiteSheet({ row, onClose, onError }: { row: SiteDay; onClose: () => voi
       <label className="mt-3 block text-sm text-ink-muted">Start time</label>
       <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className="mt-1.5 h-12 w-full rounded-[14px] border border-[#eceef3] bg-white px-3 text-[15px]" />
       <label className="mt-3 block text-sm text-ink-muted">Note for the crew</label>
-      <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Bring the bender, meet the inspector…" className="mt-1.5 w-full rounded-[14px] border border-[#eceef3] bg-white px-3 py-2.5 text-[15px]" />
+      <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Bring the ladder, meet the inspector…" className="mt-1.5 w-full rounded-[14px] border border-[#eceef3] bg-white px-3 py-2.5 text-[15px]" />
       <button type="button" onClick={() => { act.saveSite.mutate({ day: row.day, jobSiteId: row.job_site_id, start: time || '07:00', note: note.trim() || null }, { onSuccess: onClose, onError }); }} className="mt-4 h-[54px] w-full rounded-2xl bg-volt-500 text-base font-bold text-navy-900">Save</button>
       <button type="button" onClick={() => { if (window.confirm('Remove this job site and its crew from this day? The crew will be notified.')) act.removeSite.mutate(row.id, { onSuccess: onClose, onError }); }} className="mt-2 h-11 w-full rounded-[14px] bg-white text-sm font-semibold text-red-700">Remove from this day</button>
     </Sheet>

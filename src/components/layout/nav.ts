@@ -14,7 +14,6 @@ import {
   Package,
   ClipboardCheck,
   FileStack,
-  Ruler,
   Truck,
   Warehouse,
   CalendarClock,
@@ -55,21 +54,20 @@ const OWNER_NAV: NavItem[] = [
 ];
 
 const EMPLOYEE_NAV: NavItem[] = [
-  { to: '/me', label: 'Home', icon: LayoutDashboard, end: true, group: 'Workspace' },      // [0]
-  { to: '/me/time-entries', label: 'My hours', icon: Clock, group: 'Workspace' },              // [1]
-  { to: '/me/timesheets', label: 'Timesheets', icon: CalendarCheck, group: 'Workspace' },  // [2]
-  { to: '/me/calendar', label: 'Calendar', icon: CalendarDays, group: 'Workspace' },       // [3]
-  { to: '/me/job-sites', label: 'Job sites', icon: MapPin, group: 'Workspace' },           // [4]
-  { to: '/me/chat', label: 'Chat', icon: MessageSquare, group: 'Workspace' },              // [5]
-  { to: '/me/materials', label: 'Materials', icon: Package, group: 'Field tools' },          // [6]
-  { to: '/me/stats', label: 'Stats', icon: BarChart2, group: 'Account' },                // [7]
-  { to: '/me/profile', label: 'Profile', icon: User, group: 'Account' },                 // [8]
-  { to: '/me/inspections', label: 'Inspections', icon: ClipboardCheck, group: 'Field tools' }, // [9]
-  { to: '/me/bender', label: 'Pipe Bender', icon: Ruler, group: 'Field tools' },             // [10]
-  { to: '/me/vehicle', label: 'My van', icon: Truck, group: 'Field tools' },                 // [11]
-  { to: '/me/ask', label: 'Ask Volt', icon: Sparkles, group: 'Field tools' },                // [12]
-  { to: '/me/storage', label: 'Storage', icon: Warehouse, group: 'Field tools' },              // [13]
-  { to: '/me/schedule', label: 'Schedule', icon: CalendarClock, group: 'Workspace' },       // [14]
+  { to: '/me', label: 'Home', icon: LayoutDashboard, end: true, group: 'Workspace' },
+  { to: '/me/time-entries', label: 'My hours', icon: Clock, group: 'Workspace' },
+  { to: '/me/timesheets', label: 'Timesheets', icon: CalendarCheck, group: 'Workspace' },
+  { to: '/me/calendar', label: 'Calendar', icon: CalendarDays, group: 'Workspace' },
+  { to: '/me/job-sites', label: 'Job sites', icon: MapPin, group: 'Workspace' },
+  { to: '/me/chat', label: 'Chat', icon: MessageSquare, group: 'Workspace' },
+  { to: '/me/materials', label: 'Materials', icon: Package, group: 'Field tools' },
+  { to: '/me/stats', label: 'Stats', icon: BarChart2, group: 'Account' },
+  { to: '/me/profile', label: 'Profile', icon: User, group: 'Account' },
+  { to: '/me/inspections', label: 'Inspections', icon: ClipboardCheck, group: 'Field tools' },
+  { to: '/me/vehicle', label: 'My van', icon: Truck, group: 'Field tools' },
+  { to: '/me/ask', label: 'Ask Volt', icon: Sparkles, group: 'Field tools' },
+  { to: '/me/storage', label: 'Storage', icon: Warehouse, group: 'Field tools' },
+  { to: '/me/schedule', label: 'Schedule', icon: CalendarClock, group: 'Workspace' },
 ];
 
 /** What a manager gets on top of his own pages, by what the owner lets him do. */
@@ -84,15 +82,12 @@ export interface NavOptions {
   managerPerms?: string[] | null;
   /** Owner turned Bids off in Settings: hide it from the menu. */
   bidsEnabled?: boolean;
-  /** Owner turned Pipe Bender off in Settings: hide it from the menu. */
-  benderEnabled?: boolean;
 }
 
 export function navFor(role: Role, opts: NavOptions = {}): NavItem[] {
   if (role !== 'owner') {
-    const own = opts.benderEnabled === false ? EMPLOYEE_NAV.filter((i) => i.to !== '/me/bender') : EMPLOYEE_NAV;
     const perms = opts.managerPerms;
-    return perms ? [...own, ...MANAGER_NAV.filter((i) => !i.perm || perms.includes(i.perm))] : own;
+    return perms ? [...EMPLOYEE_NAV, ...MANAGER_NAV.filter((i) => !i.perm || perms.includes(i.perm))] : EMPLOYEE_NAV;
   }
   return opts.bidsEnabled === false ? OWNER_NAV.filter((i) => i.to !== '/app/bids') : OWNER_NAV;
 }

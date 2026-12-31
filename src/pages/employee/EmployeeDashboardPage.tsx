@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMyAssignedSites } from '@/hooks/useAssignments';
-import { useBenderEnabled, useTimeMode } from '@/hooks/useCompany';
+import { useTimeMode } from '@/hooks/useCompany';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useCompanyContext } from '@/hooks/useCompanyContext';
 import { useTimeEntries } from '@/hooks/useTimeEntries';
@@ -24,7 +24,6 @@ export function EmployeeDashboardPage() {
   const summary = useMyHoursSummary();
   const recent = useTimeEntries({ employeeId: userId });
   const sites = useMyAssignedSites();
-  const benderEnabled = useBenderEnabled();
 
   const firstName = (profile?.full_name ?? '').split(' ')[0] || 'there';
   const todayKey = new Date().toLocaleDateString('en-CA', { timeZone: timezone });
@@ -53,7 +52,6 @@ export function EmployeeDashboardPage() {
         mode={timeMode}
         site={site as Parameters<typeof EmployeeDesktopHome>[0]['site']}
         siteLabel={siteLabel}
-        benderEnabled={benderEnabled}
         recent={recent.data ?? []}
         onAddHours={() => setShowAddHours(true)}
         onCorrection={() => setShowCorrection(true)}

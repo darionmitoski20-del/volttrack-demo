@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, NavLink } from 'react-router-dom';
 import { Building2, ChevronDown, LogOut, MessageSquare, UserPlus, UserRound, Settings, Menu, X } from 'lucide-react';
-import { HeaderSearch } from './HeaderSearch';
 import { SwitchView } from './Sidebar';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/features/auth/AuthProvider';
-import { useBidsEnabled, useBenderEnabled } from '@/hooks/useCompany';
+import { useBidsEnabled } from '@/hooks/useCompany';
 import { navFor } from './nav';
 import { useMyManager } from '@/hooks/useManagers';
 import { Avatar } from '@/components/ui/widgets';
@@ -22,10 +21,9 @@ export function TopHeader() {
   const [feedback, setFeedback] = useState(false);
   const name = profile?.full_name ?? 'Account';
   const bidsEnabled = useBidsEnabled();
-  const benderEnabled = useBenderEnabled();
   const { me } = useMyManager();
   const roleName = me ? 'manager' : role;
-  const items = navFor(role ?? 'employee', { bidsEnabled, benderEnabled, managerPerms: me?.perms });
+  const items = navFor(role ?? 'employee', { bidsEnabled, managerPerms: me?.perms });
 
   useEffect(() => {
     if (!mobileMenuOpen) return;
@@ -97,7 +95,6 @@ export function TopHeader() {
         </div>
 
       <div className="flex items-center gap-2">
-        <HeaderSearch />
         <NotificationsBell />
         <span className="mx-1 hidden h-6 w-px bg-navy-100 lg:block" />
         <div className="relative">
