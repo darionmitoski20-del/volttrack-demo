@@ -64,7 +64,7 @@ export function InspectionsPage() {
     <div className="max-w-4xl pb-24">
       <PageHeader
         title="Inspections"
-        subtitle={isOwner ? 'You and your crew get a reminder 3 days and 1 day before, by email and on the phone.' : 'You get a reminder 3 days and 1 day before.'}
+        subtitle={isOwner ? 'You and your crew get a reminder 3 days and 1 day before, by email and on the phone.' : 'You get a reminder 3 days and 1 day before. If you go, enter the result here.'}
         actions={isOwner && (
           <Button variant="primary" size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => setEditing('new')}>
             Add inspection
@@ -178,7 +178,7 @@ function InspectionCard({ r, today, isOwner, me, names, onResult, onEdit, onDele
             <p className="flex items-start gap-1.5 text-sm text-ink"><Users className="mt-0.5 h-4 w-4 shrink-0 text-ink-subtle" /><span><span className="text-ink-muted">Going:</span> {going.join(', ')}</span></p>
           )}
           {r.notes && <p className="whitespace-pre-wrap pt-1 text-sm text-ink-muted">{r.notes}</p>}
-          {isOwner && (
+          {(isOwner || imGoing) && (
             r.status === 'scheduled' ? (
               <div className="flex flex-wrap items-center gap-2 pt-2">
                 <span className="w-full text-xs text-ink-muted sm:w-auto">Result:</span>

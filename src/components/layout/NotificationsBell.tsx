@@ -10,7 +10,7 @@ import { usePushNotifications } from '@/hooks/usePushNotifications';
 
 // In the demo one visitor plays both sides: show each side only its own messages.
 const OWNER_ONLY = ['reminder_sent', 'timesheet_submitted'];
-const CREW_ONLY = ['manager', 'crew_timesheet', 'crew_correction', 'timesheet_reminder', 'timesheet_approved', 'timesheet_rejected'];
+const CREW_ONLY = ['manager', 'hours_changed', 'crew_timesheet', 'crew_correction', 'timesheet_reminder', 'timesheet_approved', 'timesheet_rejected'];
 
 export function NotificationsBell() {
   const [open, setOpen] = useState(false);
@@ -85,6 +85,7 @@ export function NotificationsBell() {
                     key={n.id}
                     onClick={() => {
                       if (!n.is_read) markRead.mutate({ id: n.id });
+                      if (n.link != null) { setOpen(false); navigate((isOwner ? '/app' : '/me') + n.link); return; }
                       if (n.type.startsWith('timesheet_') || n.type === 'reminder_sent') { setOpen(false); navigate(isOwner ? '/app/timesheets' : '/me/timesheets'); }
                       if (n.type.startsWith('crew_')) { setOpen(false); navigate('/me/crew/hours'); }
                       if (n.type === 'manager') { setOpen(false); navigate('/me/crew'); }

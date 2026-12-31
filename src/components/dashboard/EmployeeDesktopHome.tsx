@@ -138,7 +138,7 @@ export function EmployeeDesktopHome(props: {
         </Link>
       </div>
 
-      <PhoneAlerts text="We remind you when your hours are not submitted yet, even when the app is closed." />
+      <PhoneAlerts text="Schedule, chat, inspections, and a reminder when you forget to clock out or submit hours. Even when the app is closed." />
 
       <div className="grid grid-cols-1 gap-4 sm:gap-5 xl:grid-cols-2">
         <ShiftCard timezone={timezone} todayMinutes={props.todayMinutes} defaultSiteId={site?.id ?? null} mode={props.mode}

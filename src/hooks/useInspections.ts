@@ -76,9 +76,8 @@ export function useSaveInspection() {
 export function useSetInspectionStatus() {
   return useMutation({
     mutationFn: async ({ id, status }: { id: string; status: string }) => {
-      const { error } = await supabase.from('inspections')
-        .update({ status, updated_at: new Date().toISOString() }).eq('id', id);
-      if (error) throw error;
+      const { error } = await (supabase.rpc as unknown as (f: string, a: object) => Promise<{ error: { message: string } | null }>)('inspection_set_result', { p_id: id, p_status: status });
+      if (error) throw new Error(error.message);
     },
   });
 }

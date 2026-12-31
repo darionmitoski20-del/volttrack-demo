@@ -39,7 +39,8 @@ export function ChatPage() {
   const location = useLocation();
 
   // Opened via "Message" from an employee profile — jump straight to that DM.
-  const stateChannelId = (location.state as { channelId?: string } | null)?.channelId;
+  // or from an alert on the phone (?c=...)
+  const stateChannelId = (location.state as { channelId?: string } | null)?.channelId ?? new URLSearchParams(location.search).get('c') ?? undefined;
   useEffect(() => {
     if (stateChannelId) {
       setActiveId(stateChannelId);
@@ -47,7 +48,7 @@ export function ChatPage() {
       window.history.replaceState({}, '');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stateChannelId]);
+  }, [stateChannelId, location.key]);
   const messages = useMessages(activeId);
   const sendMessage = useSendMessage();
   const markRead = useMarkRead();

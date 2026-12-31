@@ -17,10 +17,12 @@ self.addEventListener('push', (event) => {
   } catch {
     payload = { title: 'VoltTracking', body: event.data.text() };
   }
-  const { title, body, url } = payload;
+  const { title, body, url, tag } = payload;
   event.waitUntil(
     self.registration.showNotification(title || 'VoltTracking', {
       body,
+      // a newer message in the same chat takes the place of the older one, and still rings
+      ...(tag ? { tag, renotify: true } : {}),
       icon: new URL('icon-192.png', self.registration.scope).href,
       badge: new URL('badge-96.png', self.registration.scope).href,
       data: { url: new URL((url || '/').replace(/^\//, ''), self.registration.scope).href },

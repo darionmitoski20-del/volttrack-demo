@@ -207,6 +207,8 @@ export interface Notification {
   type: string;
   title: string;
   message: string;
+  /** where a tap leads, without /app or /me in front */
+  link?: string | null;
   is_read: boolean;
   created_at: string;
 }

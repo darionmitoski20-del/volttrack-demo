@@ -45,8 +45,11 @@ async function config(): Promise<{ secret: string; keys: Keys }> {
   return { secret: c.notify_secret, keys: JSON.parse(c.push_keys) };
 }
 
-/** Where a tap leads, and the words on the email button. */
-function target(type: string, owner: boolean): { path: string; button: string } {
+const BUTTONS: Record<string, string> = { chat: 'Open chat', shift_open: 'Open VoltTracking', inspection_result: 'Open inspections', plan_ready: 'Open the plans', punch_list: 'Open punch list', hours_changed: 'See my hours', storage_low: 'Open storage' };
+
+/** Where a tap leads, and the words on the email button. The newer types carry their own link (migration 0082). */
+function target(type: string, owner: boolean, link: string | null = null): { path: string; button: string } {
+  if (link !== null) return { path: (owner ? '/app' : '/me') + link, button: BUTTONS[type] ?? 'Open VoltTracking' };
   if (type === 'timesheet_reminder') return { path: '/me/timesheets', button: 'Submit my hours' };
   if (type === 'inspection_reminder') return { path: owner ? '/app/inspections' : '/me/inspections', button: 'Open inspections' };
   if (type.startsWith('crew_')) return { path: '/me/crew/hours', button: 'Open crew hours' };
@@ -87,11 +90,11 @@ ${opt.moreHtml ?? ''}
 }
 
 type Phone = { id: string; endpoint: string; p256dh: string; auth: string };
-async function sendPush(userId: string, companyId: string, keys: Keys, n: { title: string; message: string }, path: string): Promise<boolean> {
+async function sendPush(userId: string, companyId: string, keys: Keys, n: { title: string; message: string }, path: string, tag?: string): Promise<boolean> {
   const { data, error } = await db.rpc('push_targets', { p_user: userId, p_company: companyId });
   if (error) throw error;
   const subs = data as Phone[] | null;
-  const payload = JSON.stringify({ title: n.title, body: n.message, url: path });
+  const payload = JSON.stringify({ title: n.title, body: n.message, url: path, tag });
   const vapidDetails = { subject: 'mailto:contact@volttracking.app', publicKey: keys.public, privateKey: keys.private };
   const done = await Promise.all((subs ?? []).map(async (s) => {
     try {
@@ -167,7 +170,7 @@ export async function handler(req: Request): Promise<Response> {
     }
     if (body.action !== 'deliver' || typeof body.id !== 'string') return json({ error: 'Unknown action' }, 400);
 
-    const { data: n, error } = await db.from('notifications').select('id, user_id, company_id, type, title, message, emailed_at, pushed_at, company:companies(name)').eq('id', body.id).maybeSingle();
+    const { data: n, error } = await db.from('notifications').select('id, user_id, company_id, type, title, message, link, emailed_at, pushed_at, company:companies(name)').eq('id', body.id).maybeSingle();
     if (error) throw error;
     if (!n || n.emailed_at || n.pushed_at) return json({ ok: true, skipped: true });
     const [{ data: member }, { data: email }, { data: wantsEmail }] = await Promise.all([
@@ -175,12 +178,12 @@ export async function handler(req: Request): Promise<Response> {
       db.rpc('notification_email', { p_user: n.user_id }),
       db.rpc('notification_wants_email', { p_type: n.type }),
     ]);
-    const t = target(n.type, member?.role === 'owner');
+    const t = target(n.type, member?.role === 'owner', n.link);
     const company = (n.company as unknown as { name: string } | null)?.name ?? 'your company';
     const failed = (what: string) => (e: unknown) => { console.error(what, e); return false; };
     const [mailed, pushed] = await Promise.all([
       email && wantsEmail ? sendEmail(email as string, company, n, t).catch(failed('email')) : false,
-      sendPush(n.user_id, n.company_id, keys, n, t.path).catch(failed('push')),
+      sendPush(n.user_id, n.company_id, keys, n, t.path, n.type === 'chat' ? n.link ?? undefined : undefined).catch(failed('push')),
     ]);
     const now = new Date().toISOString();
     if (mailed || pushed) await db.from('notifications').update({ ...(mailed ? { emailed_at: now } : {}), ...(pushed ? { pushed_at: now } : {}) }).eq('id', n.id);

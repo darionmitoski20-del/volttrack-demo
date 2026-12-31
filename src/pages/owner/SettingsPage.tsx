@@ -238,7 +238,7 @@ export function SettingsPage() {
                 <p role="alert" className="mt-2 text-xs font-medium text-red-600">{errorMessage(requestSubmission.error, 'Could not send reminder.')}</p>
               )}
               <LastReminder />
-              <div className="mt-4"><PhoneAlerts variant="row" text="Know right away when reminders go out and hours come in." /></div>
+              <div className="mt-4"><PhoneAlerts variant="row" text="Know right away about hours, chat, inspections, low storage and forgotten clock outs." /></div>
             </Section>
 
             <Section id="features" icon={LayoutGrid} title="Features" tip="Turn off what your company does not use. It disappears from the menu and the dashboard. Nothing is deleted: turn it back on to see everything again.">
